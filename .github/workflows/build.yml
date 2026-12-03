@@ -13,13 +13,16 @@ jobs:
   build:
     runs-on: ubuntu-latest
     container: vitasdk/vitasdk:latest
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
       - name: Install missing libraries
         run: |
           if command -v vdpm >/dev/null 2>&1; then
-            vdpm zstd libvorbis libogg libpng libjpeg-turbo zlib quirc onigmo libarchive bzip2 xz openssl expat curl taihen || true
+            vdpm zstd libvorbis libogg libpng libjpeg-turbo zlib quirc onigmo libarchive bzip2 xz expat curl taihen || true
           fi
 
       - name: Build
