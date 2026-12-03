@@ -82,6 +82,10 @@ static volatile int dialog_step = DIALOG_STEP_NONE;
 static char install_path[MAX_PATH_LENGTH];
 static char compress_name[MAX_NAME_LENGTH];
 
+void setCompressName(const char *name) {
+  snprintf(compress_name, MAX_NAME_LENGTH, "%s", name);
+}
+
 static SceUID usbdevice_modid = -1;
 
 static SceKernelLwMutexWork dialog_mutex;

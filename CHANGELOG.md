@@ -1,3 +1,8 @@
+# VitaShelly 2.19
+
+- ISO <-> CSO conversion: More -> "Compress to CSO" on .iso files and "Decompress CSO" on .cso files
+- Update errors now report the failing step (HTTP code or installer error) instead of failing silently
+
 # VitaShelly 2.18
 
 - Custom app icon, LiveArea background and start image

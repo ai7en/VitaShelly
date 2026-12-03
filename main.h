@@ -55,7 +55,7 @@
 
 // VitaShell version major.minor
 #define VITASHELL_VERSION_MAJOR 0x02
-#define VITASHELL_VERSION_MINOR 0x12
+#define VITASHELL_VERSION_MINOR 0x13
 
 #define VITASHELL_VERSION ((VITASHELL_VERSION_MAJOR << 0x18) | (VITASHELL_VERSION_MINOR << 0x10))
 
@@ -318,6 +318,7 @@ void initUsb();
 void drawScrollBar(int pos, int n);
 void drawShellInfo(const char *path);
 void drawShellPanels(const char *path);
+void setCompressName(const char *name);
 
 int isImportantFile(const char *path);
 

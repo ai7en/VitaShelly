@@ -279,7 +279,8 @@ int downloadFileProcess(const char *url, const char *dest, int successStep) {
   {
     closeWaitDialog();
     setDialogStep(DIALOG_STEP_CANCELED);
-    errorDialog(code);
+    errorDialog(code > 0 ? -(int)code : -1);
+    goto EXIT;
   }
 
   // Update thread

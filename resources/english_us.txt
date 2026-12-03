@@ -257,3 +257,6 @@ LANGUAGE_CHANGED_RESTART_MSG         = "Language changed. Restart VitaShell to a
 RUN_APP_AFTER_INSTALL                = "Installation completed. Start the app/game now?"
 LAUNCH_APP_GAME                      = "Launch app/game"
 NO_UPDATES_AVAILABLE                 = "No updates available"
+TO_CSO                               = "Compress to CSO"
+FROM_CSO                             = "Decompress CSO"
+TARGET_EXISTS                        = "The target file already exists"

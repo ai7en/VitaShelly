@@ -14,7 +14,7 @@ project(VitaShell C CXX)
 include("${VITASDK}/share/vita.cmake" REQUIRED)
 set(VITA_APP_NAME "VitaShelly")
 set(VITA_TITLEID  "VITASHLY0")
-set(VITA_VERSION  "02.18")
+set(VITA_VERSION  "02.19")
 
 # Flags and includes
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=gnu11 -Wall -O3 -Wno-unused-variable -Wno-unused-but-set-variable -Wno-format-truncation -fno-lto")
@@ -119,6 +119,8 @@ add_executable(VitaShell
   config.c
   theme.c
   glass.c
+  cso.c
+  cso_process.c
   language.c
   utils.c
   elf.c

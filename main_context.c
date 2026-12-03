@@ -30,6 +30,7 @@
 #include "utils.h"
 #include "usb.h"
 #include "pfs.h"
+#include "cso_process.h"
 
 // External variables from main.c
 extern char last_installed_titleid[12];
@@ -150,6 +151,8 @@ enum MenuMoreEntrys {
   MENU_MORE_ENTRY_INSTALL_ALL,
   MENU_MORE_ENTRY_INSTALL_FOLDER,
   MENU_MORE_ENTRY_EXPORT_MEDIA,
+  MENU_MORE_ENTRY_TO_CSO,
+  MENU_MORE_ENTRY_FROM_CSO,
 };
 
 MenuEntry menu_more_entries[] = {
@@ -160,6 +163,8 @@ MenuEntry menu_more_entries[] = {
   { INSTALL_ALL,      5, 0, CTX_INVISIBLE },
   { INSTALL_FOLDER,   6, 0, CTX_INVISIBLE },
   { EXPORT_MEDIA,     7, 0, CTX_INVISIBLE },
+  { TO_CSO,           8, 0, CTX_INVISIBLE },
+  { FROM_CSO,         9, 0, CTX_INVISIBLE },
 };
 
 #define N_MENU_MORE_ENTRIES (sizeof(menu_more_entries) / sizeof(MenuEntry))
@@ -644,6 +649,15 @@ void setContextMenuMoreVisibilities() {
     file_entry->type != FILE_TYPE_PNG && file_entry->type != FILE_TYPE_MP3 &&
     file_entry->type != FILE_TYPE_MP4) {
     menu_more_entries[MENU_MORE_ENTRY_EXPORT_MEDIA].visibility = CTX_INVISIBLE;
+  }
+
+  // ISO <-> CSO conversion
+  {
+    const char *ext = strrchr(file_entry->name, '.');
+    int is_file = !file_entry->is_folder && strcmp(file_entry->name, DIR_UP) != 0 && !isInArchive() &&
+                  !(pfs_mounted_path[0] && strstr(file_list.path, pfs_mounted_path) && read_only);
+    menu_more_entries[MENU_MORE_ENTRY_TO_CSO].visibility = (is_file && ext && strcasecmp(ext, ".iso") == 0) ? CTX_VISIBLE : CTX_INVISIBLE;
+    menu_more_entries[MENU_MORE_ENTRY_FROM_CSO].visibility = (is_file && ext && strcasecmp(ext, ".cso") == 0) ? CTX_VISIBLE : CTX_INVISIBLE;
   }
 
   // Go to first entry
@@ -1259,6 +1273,40 @@ static int contextMenuMoreEnterCallback(int sel, void *context) {
 
         initImeDialog(language_container[ARCHIVE_NAME], path, MAX_NAME_LENGTH, SCE_IME_TYPE_BASIC_LATIN, 0, 0);
         setDialogStep(DIALOG_STEP_COMPRESS_NAME);
+      }
+
+      break;
+    }
+
+    case MENU_MORE_ENTRY_TO_CSO:
+    case MENU_MORE_ENTRY_FROM_CSO:
+    {
+      FileListEntry *file_entry = fileListGetNthEntry(&file_list, base_pos + rel_pos);
+      if (file_entry) {
+        static CsoArguments cso_args;
+        memset(&cso_args, 0, sizeof(cso_args));
+        cso_args.decompress = (sel == MENU_MORE_ENTRY_FROM_CSO);
+
+        snprintf(cso_args.src, MAX_PATH_LENGTH, "%s%s", file_list.path, file_entry->name);
+
+        snprintf(cso_args.name, MAX_NAME_LENGTH, "%s", file_entry->name);
+        char *dot = strrchr(cso_args.name, '.');
+        if (dot)
+          *dot = '\0';
+        strncat(cso_args.name, cso_args.decompress ? ".iso" : ".cso", MAX_NAME_LENGTH - strlen(cso_args.name) - 1);
+        snprintf(cso_args.dst, MAX_PATH_LENGTH, "%s%s", file_list.path, cso_args.name);
+
+        if (checkFileExist(cso_args.dst)) {
+          initMessageDialog(SCE_MSG_DIALOG_BUTTON_TYPE_OK, language_container[TARGET_EXISTS]);
+          setDialogStep(DIALOG_STEP_ERROR);
+        } else {
+          initMessageDialog(MESSAGE_DIALOG_PROGRESS_BAR, language_container[COMPRESSING]);
+          setDialogStep(DIALOG_STEP_COMPRESSING);
+
+          SceUID thid = sceKernelCreateThread("cso_thread", (SceKernelThreadEntry)cso_thread, 0x40, 0x100000, 0, 0, NULL);
+          if (thid >= 0)
+            sceKernelStartThread(thid, sizeof(CsoArguments), &cso_args);
+        }
       }
 
       break;

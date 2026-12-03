@@ -122,7 +122,7 @@ EXIT:
   return sceKernelExitDeleteThread(0);
 }
 
-void installUpdater() {
+int installUpdater() {
   // Recursively clean up pkg directory
   removePath(PACKAGE_DIR, NULL);
   sceIoMkdir(PACKAGE_DIR, 0777);
@@ -138,7 +138,7 @@ void installUpdater() {
   makeHeadBin();
 
   // Promote app
-  promoteApp(PACKAGE_DIR);
+  return promoteApp(PACKAGE_DIR);
 }
 
 int update_extract_thread(SceSize args, void *argp) {
@@ -152,7 +152,13 @@ int update_extract_thread(SceSize args, void *argp) {
   sceKernelDelayThread(DIALOG_WAIT); // Needed to see the percentage
 
   // Install updater
-  installUpdater();
+  int res = installUpdater();
+  if (res < 0) {
+    closeWaitDialog();
+    setDialogStep(DIALOG_STEP_CANCELED);
+    errorDialog(res);
+    goto EXIT;
+  }
 
   // Recursively clean up pkg directory
   removePath(PACKAGE_DIR, NULL);
@@ -160,7 +166,7 @@ int update_extract_thread(SceSize args, void *argp) {
 
   // Open archive
   archiveClearPassword();
-  int res = archiveOpen(VITASHELL_UPDATE_FILE);
+  res = archiveOpen(VITASHELL_UPDATE_FILE);
   if (res < 0) {
     closeWaitDialog();
     errorDialog(res);
