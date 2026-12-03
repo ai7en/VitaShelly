@@ -1495,6 +1495,33 @@ void ftpvita_PROM(ftpvita_client_info_t *client) {
   }
 }
 
+INCLUDE_EXTERN_RESOURCE(glass_splash_png);
+
+static void showSplash() {
+  vita2d_texture *splash = vita2d_load_PNG_buffer(&_binary_resources_glass_splash_png_start);
+  if (!splash)
+    return;
+
+  const int fade_in = 18, hold = 30, fade_out = 18;
+  int total = fade_in + hold + fade_out;
+  for (int i = 0; i < total; i++) {
+    int a = 255;
+    if (i < fade_in) a = i * 255 / fade_in;
+    else if (i >= fade_in + hold) a = (total - i) * 255 / fade_out;
+
+    vita2d_start_drawing();
+    vita2d_set_clear_color(RGBA8(0, 0, 0, 255));
+    vita2d_clear_screen();
+    vita2d_draw_texture_tint(splash, 0, 0, RGBA8(255, 255, 255, a));
+    vita2d_end_drawing();
+    vita2d_swap_buffers();
+    sceDisplayWaitVblankStart();
+  }
+
+  vita2d_wait_rendering_done();
+  vita2d_free_texture(splash);
+}
+
 int main(int argc, const char *argv[]) {  
   // Create mutex
   sceKernelCreateLwMutex(&dialog_mutex, "dialog_mutex", 2, 0, NULL);
@@ -1511,6 +1538,10 @@ int main(int argc, const char *argv[]) {
   loadSettingsConfig();
   loadTheme();
   loadLanguage(language);
+
+  // Splash screen (hold L to skip)
+  if (!current_pad[PAD_LTRIGGER])
+    showSplash();
 
   // Init context menu width
   initContextMenuWidth();

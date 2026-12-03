@@ -1,3 +1,8 @@
+# VitaShelly 2.18
+
+- Custom app icon, LiveArea background and start image
+- Splash screen on launch (hold L to skip)
+
 # VitaShelly (based on VitaShell 2.16)
 
 - New glass interface: rounded translucent panels, blurred background, rounded icons, battery and progress bars
