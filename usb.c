@@ -26,9 +26,9 @@ int mountGamecardUx0() {
   sceAppMgrDestroyOtherApp();
 
   // Copy VitaShell
-  copyPath("ux0:app/VITASHELL", "ur0:temp/app", NULL);
-  copyPath("ux0:appmeta/VITASHELL", "ur0:temp/appmeta", NULL);
-  copyPath("ux0:license/app/VITASHELL", "ur0:temp/license", NULL);
+  copyPath("ux0:app/VITASHLY0", "ur0:temp/app", NULL);
+  copyPath("ux0:appmeta/VITASHLY0", "ur0:temp/appmeta", NULL);
+  copyPath("ux0:license/app/VITASHLY0", "ur0:temp/license", NULL);
 
   // Redirect ux0: to gamecard
   shellUserRedirectUx0("sdstor0:gcd-lp-ign-entire", "sdstor0:gcd-lp-ign-entire");
@@ -41,21 +41,21 @@ int mountGamecardUx0() {
   sceIoMkdir("ux0:appmeta", 0006);
   sceIoMkdir("ux0:license", 0006);
   sceIoMkdir("ux0:license/app", 0006);
-  sceIoMkdir("ux0:app/VITASHELL", 0006);
-  sceIoMkdir("ux0:appmeta/VITASHELL", 0006);
-  sceIoMkdir("ux0:license/app/VITASHELL", 0006);
+  sceIoMkdir("ux0:app/VITASHLY0", 0006);
+  sceIoMkdir("ux0:appmeta/VITASHLY0", 0006);
+  sceIoMkdir("ux0:license/app/VITASHLY0", 0006);
 
   // Create important dirs
   sceIoMkdir("ux0:data", 0777);
   sceIoMkdir("ux0:temp", 0006);
 
   // Remove lastdir.txt file
-  sceIoRemove("ux0:VitaShell/internal/lastdir.txt");
+  sceIoRemove("ux0:VitaShelly/internal/lastdir.txt");
 
   // Copy VitaShell
-  copyPath("ur0:temp/app", "ux0:app/VITASHELL", NULL);
-  copyPath("ur0:temp/appmeta", "ux0:appmeta/VITASHELL", NULL);
-  copyPath("ur0:temp/license", "ux0:license/app/VITASHELL", NULL);
+  copyPath("ur0:temp/app", "ux0:app/VITASHLY0", NULL);
+  copyPath("ur0:temp/appmeta", "ux0:appmeta/VITASHLY0", NULL);
+  copyPath("ur0:temp/license", "ux0:license/app/VITASHLY0", NULL);
 
   return 0;
 }
@@ -85,14 +85,14 @@ int mountUsbUx0() {
   sceIoMkdir("uma0:appmeta", 0006);
   sceIoMkdir("uma0:license", 0006);
   sceIoMkdir("uma0:license/app", 0006);
-  sceIoMkdir("uma0:app/VITASHELL", 0006);
-  sceIoMkdir("uma0:appmeta/VITASHELL", 0006);
-  sceIoMkdir("uma0:license/app/VITASHELL", 0006);
+  sceIoMkdir("uma0:app/VITASHLY0", 0006);
+  sceIoMkdir("uma0:appmeta/VITASHLY0", 0006);
+  sceIoMkdir("uma0:license/app/VITASHLY0", 0006);
 
   // Copy VitaShell
-  copyPath("ux0:app/VITASHELL", "uma0:app/VITASHELL", NULL);
-  copyPath("ux0:appmeta/VITASHELL", "uma0:appmeta/VITASHELL", NULL);
-  copyPath("ux0:license/app/VITASHELL", "uma0:license/app/VITASHELL", NULL);
+  copyPath("ux0:app/VITASHLY0", "uma0:app/VITASHLY0", NULL);
+  copyPath("ux0:appmeta/VITASHLY0", "uma0:appmeta/VITASHLY0", NULL);
+  copyPath("ux0:license/app/VITASHLY0", "uma0:license/app/VITASHLY0", NULL);
 
   // Create important dirs with proper permissions for USB visibility
   sceIoMkdir("uma0:data", 0777);
@@ -103,7 +103,7 @@ int mountUsbUx0() {
   sceIoMkdir("ux0:picture", 0777);
 
   // Remove lastdir.txt file
-  sceIoRemove("uma0:VitaShell/internal/lastdir.txt");
+  sceIoRemove("uma0:VitaShelly/internal/lastdir.txt");
 
   // Redirect ux0: to uma0:
   shellUserRedirectUx0("sdstor0:uma-pp-act-a", "sdstor0:uma-lp-act-entire");

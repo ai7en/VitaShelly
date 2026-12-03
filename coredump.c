@@ -271,9 +271,10 @@ int coredumpViewer(const char *file) {
     }
 
     // Start drawing
-    startDrawing(bg_text_image);
+    startDrawing();
 
     // Draw shell info
+    drawShellPanels(file);
     drawShellInfo(file);
     
     float y = START_Y;

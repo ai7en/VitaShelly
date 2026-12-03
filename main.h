@@ -48,6 +48,7 @@
 
 #include "file.h"
 #include "vitashell_config.h"
+#include "glass.h"
 #include "vitashell_error.h"
 
 #define INCLUDE_EXTERN_RESOURCE(name) extern unsigned char _binary_resources_##name##_start; extern unsigned char _binary_resources_##name##_size; \
@@ -58,14 +59,14 @@
 
 #define VITASHELL_VERSION ((VITASHELL_VERSION_MAJOR << 0x18) | (VITASHELL_VERSION_MINOR << 0x10))
 
-#define VITASHELL_LASTDIR "ux0:VitaShell/internal/lastdir.txt"
+#define VITASHELL_LASTDIR "ux0:VitaShelly/internal/lastdir.txt"
 
 // needs / at the end
-#define VITASHELL_BOOKMARKS_PATH "ux0:VitaShell/bookmarks/"
-#define VITASHELL_RECENT_PATH "ux0:VitaShell/recent/"
+#define VITASHELL_BOOKMARKS_PATH "ux0:VitaShelly/bookmarks/"
+#define VITASHELL_RECENT_PATH "ux0:VitaShelly/recent/"
 #define VITASHELL_RECENT_PATH_DELETE_INTERVAL_DAYS 14
 
-#define VITASHELL_TITLEID "VITASHELL"
+#define VITASHELL_TITLEID "VITASHLY0"
 
 #define ALIGN(x, align) (((x) + ((align) - 1)) & ~((align) - 1))
 
@@ -100,7 +101,7 @@ extern float current_font_size;
 #define SCREEN_HALF_HEIGHT (SCREEN_HEIGHT/2)
 
 // Main
-#define SHELL_MARGIN_X 20.0f
+#define SHELL_MARGIN_X 28.0f
 #define SHELL_MARGIN_Y 18.0f
 
 #define PATH_Y (SHELL_MARGIN_Y + 1.0f * FONT_Y_SPACE)
@@ -110,6 +111,16 @@ extern float current_font_size;
 #define MAX_WIDTH (SCREEN_WIDTH - 2.0f * SHELL_MARGIN_X)
 
 #define STATUS_BAR_SPACE_X 12.0f
+
+// Glass panels of the shell
+#define SHELL_PANEL_X 10.0f
+#define SHELL_PANEL_WIDTH (SCREEN_WIDTH - 2.0f * SHELL_PANEL_X)
+#define SHELL_HEADER_Y 8.0f
+#define SHELL_HEADER_HEIGHT 68.0f
+#define SHELL_LIST_Y (START_Y - 4.0f)
+#define SHELL_LIST_HEIGHT (MAX_ENTRIES * FONT_Y_SPACE + 8.0f)
+#define SHELL_FOOTER_Y (SHELL_LIST_Y + SHELL_LIST_HEIGHT + 8.0f)
+#define SHELL_FOOTER_HEIGHT 40.0f
 
 // Hex
 #define HEX_OFFSET_X 147.0f
@@ -122,9 +133,9 @@ extern float current_font_size;
 #define COREDUMP_REGISTER_SPACE 165.0f
 
 // Scroll bar
-#define SCROLL_BAR_X 0.0f
-#define SCROLL_BAR_WIDTH 8.0f
-#define SCROLL_BAR_MIN_HEIGHT 4.0f
+#define SCROLL_BAR_X (SCREEN_WIDTH - 17.0f)
+#define SCROLL_BAR_WIDTH 4.0f
+#define SCROLL_BAR_MIN_HEIGHT 24.0f
 
 // Context menu
 #define CONTEXT_MENU_MIN_WIDTH 180.0f
@@ -306,6 +317,7 @@ void initUsb();
 
 void drawScrollBar(int pos, int n);
 void drawShellInfo(const char *path);
+void drawShellPanels(const char *path);
 
 int isImportantFile(const char *path);
 

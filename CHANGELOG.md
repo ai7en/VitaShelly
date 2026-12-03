@@ -1,3 +1,11 @@
+# VitaShelly (based on VitaShell 2.16)
+
+- New glass interface: rounded translucent panels, blurred background, rounded icons, battery and progress bars
+- Three styles: Aurora, Frost, Ember (Settings -> Theme)
+- Removed Default/Electron themes and external theme loading
+- Own title ID (VITASHLY0) and data folder (ux0:VitaShelly/), can be installed next to VitaShell
+- Removed online update check and auto update
+
 # VitaShell 2.15 (mod by theheroGAC)
 
 ## What's New in 2.15

@@ -274,9 +274,10 @@ int hexViewer(const char *file) {
     }
 
     // Start drawing
-    startDrawing(bg_hex_image);
+    startDrawing();
 
     // Draw shell info
+    drawShellPanels(file);
     drawShellInfo(file);
 
     // Draw scroll bar

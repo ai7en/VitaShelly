@@ -117,17 +117,91 @@ void setDialogStep(int step) {
 
 void drawScrollBar(int pos, int n) {
   if (n > MAX_POSITION) {
-    vita2d_draw_rectangle(SCROLL_BAR_X, START_Y, SCROLL_BAR_WIDTH, MAX_ENTRIES * FONT_Y_SPACE, SCROLL_BAR_BG_COLOR);
+    drawRoundedRect(SCROLL_BAR_X, START_Y, SCROLL_BAR_WIDTH, MAX_ENTRIES * FONT_Y_SPACE, 2.0f, SCROLL_BAR_BG_COLOR);
 
     float y = START_Y + ((pos * FONT_Y_SPACE) / (n * FONT_Y_SPACE)) * (MAX_ENTRIES * FONT_Y_SPACE);
     float height = ((MAX_POSITION * FONT_Y_SPACE) / (n * FONT_Y_SPACE)) * (MAX_ENTRIES * FONT_Y_SPACE);
 
     float scroll_bar_y = MIN(y, (START_Y + MAX_ENTRIES * FONT_Y_SPACE - height));
-    vita2d_draw_rectangle(SCROLL_BAR_X, scroll_bar_y, SCROLL_BAR_WIDTH, MAX(height, SCROLL_BAR_MIN_HEIGHT), SCROLL_BAR_COLOR);
+    drawRoundedRect(SCROLL_BAR_X, scroll_bar_y, SCROLL_BAR_WIDTH, MAX(height, SCROLL_BAR_MIN_HEIGHT), 2.0f, SCROLL_BAR_COLOR);
   }
 }
 
+static void drawBattery(float *x) {
+  const float width = 34.0f, height = 16.0f;
+  float battery_x = ALIGN_RIGHT(*x, width + 4.0f);
+  float battery_y = SHELL_MARGIN_Y + 5.0f;
+
+  float percent = scePowerGetBatteryLifePercent() / 100.0f;
+  if (percent < 0.0f) percent = 0.0f;
+  if (percent > 1.0f) percent = 1.0f;
+
+  uint32_t color = RGBA8(0x4A, 0xDE, 0x80, 0xFF);
+  if (scePowerIsBatteryCharging())
+    color = ACCENT_COLOR;
+  else if (scePowerIsLowBattery())
+    color = RGBA8(0xF8, 0x71, 0x71, 0xFF);
+
+  // Body, tip and level
+  drawRoundedBorder(battery_x, battery_y, width, height, 6.0f, GLASS_TEXT_DIM_COLOR);
+  drawRoundedRect(battery_x + width + 1.0f, battery_y + 5.0f, 3.0f, 6.0f, 2.0f, GLASS_TEXT_DIM_COLOR);
+  if (percent > 0.0f)
+    drawRoundedRect(battery_x + 3.0f, battery_y + 3.0f, MAX(4.0f, (width - 6.0f) * percent), height - 6.0f, 3.0f, color);
+
+  // Percentage
+  char percent_string[8];
+  snprintf(percent_string, sizeof(percent_string), "%d%%", (int)(percent * 100.0f + 0.5f));
+  float text_x = ALIGN_RIGHT(battery_x - 8.0f, pgf_text_width(percent_string));
+  pgf_draw_text(text_x, SHELL_MARGIN_Y, DATE_TIME_COLOR, percent_string);
+
+  *x = text_x - STATUS_BAR_SPACE_X;
+}
+
+static void drawStorageFooter(const char *path) {
+  char current_device[8] = {0};
+  char *p = strchr(path, ':');
+  if (!p || (p - path) > 6)
+    return;
+
+  strncpy(current_device, path, p - path + 1);
+  current_device[p - path + 1] = '\0';
+
+  uint64_t free_size = 0, max_size = 0;
+  if (getPartitionFreeSpace(current_device, &free_size, &max_size) < 0 || max_size == 0)
+    return;
+
+  char free_string[16], total_string[16];
+  getSizeString(free_string, free_size);
+  getSizeString(total_string, max_size);
+
+  char storage_string[64];
+  snprintf(storage_string, sizeof(storage_string), "%s  %s / %s", current_device, free_string, total_string);
+
+  float text_y = SHELL_FOOTER_Y + (SHELL_FOOTER_HEIGHT - FONT_Y_SPACE) / 2.0f;
+  float text_width = pgf_text_width(storage_string);
+  pgf_draw_text(SHELL_MARGIN_X, text_y, DATE_TIME_COLOR, storage_string);
+
+  // Used space bar
+  float bar_x = SHELL_MARGIN_X + text_width + 20.0f;
+  float bar_width = 260.0f;
+  float bar_y = SHELL_FOOTER_Y + (SHELL_FOOTER_HEIGHT - 8.0f) / 2.0f;
+  float used = (float)(max_size - free_size) / (float)max_size;
+
+  drawRoundedRect(bar_x, bar_y, bar_width, 8.0f, 4.0f, PROGRESS_BAR_BG_COLOR);
+  drawRoundedRect(bar_x, bar_y, MAX(8.0f, bar_width * used), 8.0f, 4.0f, getFreeSpaceColor(free_size, max_size));
+}
+
+// Glass panels behind the file list and the footer (with storage information)
+void drawShellPanels(const char *path) {
+  drawGlassPanel(SHELL_PANEL_X, SHELL_LIST_Y, SHELL_PANEL_WIDTH, SHELL_LIST_HEIGHT, 24.0f);
+  drawGlassPanel(SHELL_PANEL_X, SHELL_FOOTER_Y, SHELL_PANEL_WIDTH, SHELL_FOOTER_HEIGHT, 20.0f);
+  drawStorageFooter(path);
+}
+
 void drawShellInfo(const char *path) {
+  // Header panel
+  drawGlassPanel(SHELL_PANEL_X, SHELL_HEADER_Y, SHELL_PANEL_WIDTH, SHELL_HEADER_HEIGHT, 22.0f);
+
   // Title
   char version[8];
   sprintf(version, "%d.%02d", VITASHELL_VERSION_MAJOR, VITASHELL_VERSION_MINOR);
@@ -136,35 +210,14 @@ void drawShellInfo(const char *path) {
     version[strlen(version)-1] = '\0';
   }
 
-  pgf_draw_textf(SHELL_MARGIN_X, SHELL_MARGIN_Y, TITLE_COLOR, "VitaShell %s", version);
+  pgf_draw_textf(SHELL_MARGIN_X, SHELL_MARGIN_Y, TITLE_COLOR, "VitaShelly %s", version);
 
   // Status bar
   float x = SCREEN_WIDTH - SHELL_MARGIN_X;
 
   // Battery
-  if (sceKernelGetModel() == SCE_KERNEL_MODEL_VITA) {
-    float battery_x = ALIGN_RIGHT(x, vita2d_texture_get_width(battery_image));
-    vita2d_draw_texture(battery_image, battery_x, SHELL_MARGIN_Y + 3.0f);
-
-    vita2d_texture *battery_bar_image = battery_bar_green_image;
-
-    if (scePowerIsLowBattery() && !scePowerIsBatteryCharging()) {
-      battery_bar_image = battery_bar_red_image;
-    } 
-
-    float percent = scePowerGetBatteryLifePercent() / 100.0f;
-
-    float width = vita2d_texture_get_width(battery_bar_image);
-    vita2d_draw_texture_part(battery_bar_image, battery_x + 3.0f + (1.0f - percent) * width,
-                             SHELL_MARGIN_Y + 5.0f, (1.0f - percent) * width, 0.0f, percent * width,
-                             vita2d_texture_get_height(battery_bar_image));
-
-    if (scePowerIsBatteryCharging()) {
-      vita2d_draw_texture(battery_bar_charge_image, battery_x + 3.0f, SHELL_MARGIN_Y + 5.0f);
-    }
-
-    x = battery_x - STATUS_BAR_SPACE_X;
-  }
+  if (sceKernelGetModel() == SCE_KERNEL_MODEL_VITA)
+    drawBattery(&x);
 
   // Date & time
   SceDateTime time;
@@ -183,38 +236,10 @@ void drawShellInfo(const char *path) {
 
   x = date_time_x - STATUS_BAR_SPACE_X;
 
-  // Storage info - show current partition free space
-  char current_device[8] = {0};
-  char *p = strchr(path, ':');
-  if (p && (p - path) <= 6) {
-    strncpy(current_device, path, p - path + 1);
-    current_device[p - path + 1] = '\0';
-    
-    uint64_t free_size = 0, max_size = 0;
-    if (getPartitionFreeSpace(current_device, &free_size, &max_size) >= 0 && max_size > 0) {
-      char storage_string[32];
-      char free_string[16];
-      getSizeString(free_string, free_size);
-      
-      char total_string[16];
-      getSizeString(total_string, max_size);
-      snprintf(storage_string, sizeof(storage_string), "%s: %s/%s free", 
-               current_device, free_string, total_string);
-      
-      // Get color based on free space percentage
-      uint32_t storage_color = getFreeSpaceColor(free_size, max_size);
-      
-      float storage_x = ALIGN_RIGHT(x, pgf_text_width(storage_string));
-      pgf_draw_text(storage_x, SHELL_MARGIN_Y, storage_color, storage_string);
-      
-      x = storage_x - STATUS_BAR_SPACE_X;
-    }
-  }
-
   // FTP
   if (ftpvita_is_initialized()) {
     float ftp_x = ALIGN_RIGHT(x, vita2d_texture_get_width(ftp_image));
-    vita2d_draw_texture(ftp_image, ftp_x, SHELL_MARGIN_Y + 3.0f);
+    vita2d_draw_texture_tint(ftp_image, ftp_x, SHELL_MARGIN_Y + 3.0f, DATE_TIME_COLOR);
     
     x = ftp_x - STATUS_BAR_SPACE_X;
   }
@@ -301,7 +326,7 @@ void initUsb() {
   if (!path)
     return;
 
-  usbdevice_modid = startUsb("ux0:VitaShell/module/usbdevice.skprx", path, SCE_USBSTOR_VSTOR_TYPE_FAT);
+  usbdevice_modid = startUsb("ux0:VitaShelly/module/usbdevice.skprx", path, SCE_USBSTOR_VSTOR_TYPE_FAT);
   if (usbdevice_modid >= 0) {
     // Lock power timers
     powerLock();
@@ -1065,7 +1090,7 @@ int dialogSteps() {
     
     case DIALOG_STEP_EXTRACTED:
     {
-			removePath("ux0:patch/VITASHELL", NULL);
+			removePath("ux0:patch/VITASHLY0", NULL);
       launchAppByUriExit("VSUPDATER");
       setDialogStep(DIALOG_STEP_NONE);
       break;
@@ -1491,13 +1516,6 @@ int main(int argc, const char *argv[]) {
   initContextMenuWidth();
   initTextContextMenuWidth();
   
-  // Automatic network update
-  if (!vitashell_config.disable_autoupdate) {
-    SceUID thid = sceKernelCreateThread("network_update_thread", network_update_thread, 0x10000100, 0x100000, 0, 0, NULL);
-    if (thid >= 0)
-      sceKernelStartThread(thid, 0, NULL);
-  }
-
   // File browser
   browserMain();
 

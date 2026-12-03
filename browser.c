@@ -1178,9 +1178,10 @@ int browserMain() {
     }
 
     // Start drawing
-    startDrawing(bg_browser_image);
+    startDrawing();
 
     // Draw
+    drawShellPanels(file_list.path);
     drawShellInfo(file_list.path);
     drawScrollBar(base_pos, file_list.length);
 
@@ -1246,17 +1247,20 @@ int browserMain() {
           }
         }
 
-        // Draw icon
-        if (icon)
-          vita2d_draw_texture(icon, SHELL_MARGIN_X, y + 3.0f);
+        // Marked
+        if (fileListFindEntry(&mark_list, file_entry->name))
+          drawRoundedRect(SHELL_MARGIN_X - 6.0f, y + 2.0f, MARK_WIDTH + 12.0f, FONT_Y_SPACE, 11.0f, MARKED_COLOR);
 
         // Current position
         if (i == rel_pos)
-          color = focus_color_options[vitashell_config.focus_color];
+          drawFocusCapsule(SHELL_MARGIN_X - 6.0f, y + 2.0f, MARK_WIDTH + 12.0f, FONT_Y_SPACE);
 
-        // Marked
-        if (fileListFindEntry(&mark_list, file_entry->name))
-          vita2d_draw_rectangle(SHELL_MARGIN_X, y + 3.0f, MARK_WIDTH, FONT_Y_SPACE, MARKED_COLOR);
+        // Draw icon (40x40 tile drawn at half size, tinted with the type color)
+        if (icon)
+          vita2d_draw_texture_tint_scale(icon, SHELL_MARGIN_X, y + 3.0f, 0.5f, 0.5f, color);
+
+        if (i == rel_pos)
+          color = GLASS_TEXT_COLOR;
 
         // Draw file name
         vita2d_enable_clipping();

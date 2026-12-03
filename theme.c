@@ -21,29 +21,25 @@
 #include "file.h"
 #include "config.h"
 #include "theme.h"
+#include "glass.h"
 #include "utils.h"
 #include "vitashell_config.h"
 
-INCLUDE_EXTERN_RESOURCE(default_colors_txt);
-INCLUDE_EXTERN_RESOURCE(default_archive_icon_png);
-INCLUDE_EXTERN_RESOURCE(default_audio_icon_png);
-INCLUDE_EXTERN_RESOURCE(default_battery_bar_charge_png);
-INCLUDE_EXTERN_RESOURCE(default_battery_bar_green_png);
-INCLUDE_EXTERN_RESOURCE(default_battery_bar_red_png);
-INCLUDE_EXTERN_RESOURCE(default_battery_png);
-INCLUDE_EXTERN_RESOURCE(default_cover_png);
-INCLUDE_EXTERN_RESOURCE(default_fastforward_png);
-INCLUDE_EXTERN_RESOURCE(default_fastrewind_png);
-INCLUDE_EXTERN_RESOURCE(default_file_icon_png);
-INCLUDE_EXTERN_RESOURCE(default_file_symlink_icon_png);
-INCLUDE_EXTERN_RESOURCE(default_folder_icon_png);
-INCLUDE_EXTERN_RESOURCE(default_folder_symlink_icon_png);
-INCLUDE_EXTERN_RESOURCE(default_ftp_png);
-INCLUDE_EXTERN_RESOURCE(default_image_icon_png);
-INCLUDE_EXTERN_RESOURCE(default_pause_png);
-INCLUDE_EXTERN_RESOURCE(default_play_png);
-INCLUDE_EXTERN_RESOURCE(default_sfo_icon_png);
-INCLUDE_EXTERN_RESOURCE(default_text_icon_png);
+INCLUDE_EXTERN_RESOURCE(glass_archive_icon_png);
+INCLUDE_EXTERN_RESOURCE(glass_audio_icon_png);
+INCLUDE_EXTERN_RESOURCE(glass_cover_png);
+INCLUDE_EXTERN_RESOURCE(glass_fastforward_png);
+INCLUDE_EXTERN_RESOURCE(glass_fastrewind_png);
+INCLUDE_EXTERN_RESOURCE(glass_file_icon_png);
+INCLUDE_EXTERN_RESOURCE(glass_file_symlink_icon_png);
+INCLUDE_EXTERN_RESOURCE(glass_folder_icon_png);
+INCLUDE_EXTERN_RESOURCE(glass_folder_symlink_icon_png);
+INCLUDE_EXTERN_RESOURCE(glass_ftp_png);
+INCLUDE_EXTERN_RESOURCE(glass_image_icon_png);
+INCLUDE_EXTERN_RESOURCE(glass_pause_png);
+INCLUDE_EXTERN_RESOURCE(glass_play_png);
+INCLUDE_EXTERN_RESOURCE(glass_sfo_icon_png);
+INCLUDE_EXTERN_RESOURCE(glass_text_icon_png);
 
 // Shell colors
 int BACKGROUND_COLOR;
@@ -112,21 +108,17 @@ int AUDIO_TIME_BAR_BG;
 
 // QR Scanner colors are defined directly in qr.c for compatibility
 
-vita2d_texture *folder_icon = NULL, *folder_symlink_icon = NULL, *file_icon = NULL,*file_symlink_icon = NULL, *archive_icon =NULL, *image_icon = NULL,
-    *audio_icon = NULL, *sfo_icon = NULL, *text_icon = NULL,
-         *ftp_image = NULL, *dialog_image = NULL, *context_image = NULL, *context_more_image = NULL, *settings_image = NULL, *battery_image = NULL,
-         *battery_bar_red_image = NULL, *battery_bar_green_image = NULL, *battery_bar_charge_image = NULL, *bg_browser_image = NULL, *bg_hex_image = NULL, *bg_text_image = NULL,
-         *bg_photo_image = NULL, *bg_audio_image = NULL, *cover_image = NULL, *play_image = NULL, *pause_image = NULL, *fastforward_image = NULL, *fastrewind_image = NULL;
-
-vita2d_texture *wallpaper_image;
-
-vita2d_texture *previous_wallpaper_image = NULL, *current_wallpaper_image = NULL;
+vita2d_texture *folder_icon = NULL, *folder_symlink_icon = NULL, *file_icon = NULL, *file_symlink_icon = NULL,
+               *archive_icon = NULL, *image_icon = NULL, *audio_icon = NULL, *sfo_icon = NULL, *text_icon = NULL,
+               *ftp_image = NULL, *cover_image = NULL, *play_image = NULL, *pause_image = NULL,
+               *fastforward_image = NULL, *fastrewind_image = NULL;
 
 vita2d_pgf *font = NULL;
 char font_size_cache[256];
 
+// Index 0 means "style accent", see glassFocusColor()
 int focus_color_options[8] = {
-  0xFF00FF00, // Default (Green)
+  0xFF00FF00, // Style accent (placeholder, not used directly)
   0xFFD3D3D3, // Light Grey
   0xFFFF0000, // Red
   0xFF0000FF, // Blue
@@ -137,223 +129,40 @@ int focus_color_options[8] = {
 };
 
 typedef struct {
-  char *name;
-  void *default_buf;
+  void *buf;
   vita2d_texture **texture;
 } ThemeImage;
 
-ThemeImage theme_images[] = {
-  { "archive_icon.png", &_binary_resources_default_archive_icon_png_start, &archive_icon },
-  { "audio_icon.png", &_binary_resources_default_audio_icon_png_start, &audio_icon },
-  { "battery.png", &_binary_resources_default_battery_png_start, &battery_image },
-  { "battery_bar_charge.png", &_binary_resources_default_battery_bar_charge_png_start, &battery_bar_charge_image },
-  { "battery_bar_green.png", &_binary_resources_default_battery_bar_green_png_start, &battery_bar_green_image },
-  { "battery_bar_red.png", &_binary_resources_default_battery_bar_red_png_start, &battery_bar_red_image },
-  { "bg_audioplayer.png", NULL, &bg_audio_image },
-  { "bg_browser.png", NULL, &bg_browser_image },
-  { "bg_hexeditor.png", NULL, &bg_hex_image },
-  { "bg_photoviewer.png", NULL, &bg_photo_image },
-  { "bg_texteditor.png", NULL, &bg_text_image },
-  { "context.png", NULL, &context_image },
-  { "context_more.png", NULL, &context_more_image },
-  { "cover.png", &_binary_resources_default_cover_png_start, &cover_image },
-  { "dialog.png", NULL, &dialog_image },
-  { "fastforward.png", &_binary_resources_default_fastforward_png_start, &fastforward_image },
-  { "fastrewind.png", &_binary_resources_default_fastrewind_png_start, &fastrewind_image },
-  { "file_icon.png", &_binary_resources_default_file_icon_png_start, &file_icon },
-  { "file_symlink_icon.png", &_binary_resources_default_file_symlink_icon_png_start,
-      &file_symlink_icon },
-  { "folder_icon.png", &_binary_resources_default_folder_icon_png_start, &folder_icon },
-  { "folder_symlink_icon.png", &_binary_resources_default_folder_symlink_icon_png_start,
-      &folder_symlink_icon },
-  { "ftp.png", &_binary_resources_default_ftp_png_start, &ftp_image },
-  { "image_icon.png", &_binary_resources_default_image_icon_png_start, &image_icon },
-  { "pause.png", &_binary_resources_default_pause_png_start, &pause_image },
-  { "play.png", &_binary_resources_default_play_png_start, &play_image },
-  { "settings.png", NULL, &settings_image },
-  { "sfo_icon.png", &_binary_resources_default_sfo_icon_png_start, &sfo_icon },
-  { "text_icon.png", &_binary_resources_default_text_icon_png_start, &text_icon },
-  { "wallpaper.png", NULL, &wallpaper_image },
+static ThemeImage theme_images[] = {
+  { &_binary_resources_glass_archive_icon_png_start, &archive_icon },
+  { &_binary_resources_glass_audio_icon_png_start, &audio_icon },
+  { &_binary_resources_glass_cover_png_start, &cover_image },
+  { &_binary_resources_glass_fastforward_png_start, &fastforward_image },
+  { &_binary_resources_glass_fastrewind_png_start, &fastrewind_image },
+  { &_binary_resources_glass_file_icon_png_start, &file_icon },
+  { &_binary_resources_glass_file_symlink_icon_png_start, &file_symlink_icon },
+  { &_binary_resources_glass_folder_icon_png_start, &folder_icon },
+  { &_binary_resources_glass_folder_symlink_icon_png_start, &folder_symlink_icon },
+  { &_binary_resources_glass_ftp_png_start, &ftp_image },
+  { &_binary_resources_glass_image_icon_png_start, &image_icon },
+  { &_binary_resources_glass_pause_png_start, &pause_image },
+  { &_binary_resources_glass_play_png_start, &play_image },
+  { &_binary_resources_glass_sfo_icon_png_start, &sfo_icon },
+  { &_binary_resources_glass_text_icon_png_start, &text_icon },
 };
 
 #define N_THEME_IMAGES (sizeof(theme_images) / sizeof(ThemeImage))
 
 void loadTheme() {
-  #define COLOR_ENTRY(name) { #name, CONFIG_TYPE_HEXDECIMAL, (void *)&name }
-  ConfigEntry colors_entries[] = {
-    // Shell colors
-    COLOR_ENTRY(BACKGROUND_COLOR),
-    COLOR_ENTRY(TITLE_COLOR),
-    COLOR_ENTRY(PATH_COLOR),
-    COLOR_ENTRY(DATE_TIME_COLOR),
-
-    // Settings colors
-    COLOR_ENTRY(SETTINGS_MENU_COLOR),
-    COLOR_ENTRY(SETTINGS_MENU_FOCUS_COLOR),
-    COLOR_ENTRY(SETTINGS_MENU_TITLE_COLOR),
-    COLOR_ENTRY(SETTINGS_MENU_ITEM_COLOR),
-    COLOR_ENTRY(SETTINGS_MENU_OPTION_COLOR),
-
-    // File browser colors
-    COLOR_ENTRY(FOCUS_COLOR),
-    COLOR_ENTRY(FILE_COLOR),
-    COLOR_ENTRY(FILE_SYMLINK_COLOR),
-    COLOR_ENTRY(FOLDER_SYMLINK_COLOR),
-    COLOR_ENTRY(SFO_COLOR),
-    COLOR_ENTRY(TXT_COLOR),
-    COLOR_ENTRY(FOLDER_COLOR),
-    COLOR_ENTRY(IMAGE_COLOR),
-    COLOR_ENTRY(ARCHIVE_COLOR),
-    COLOR_ENTRY(SCROLL_BAR_COLOR),
-    COLOR_ENTRY(SCROLL_BAR_BG_COLOR),
-    COLOR_ENTRY(MARKED_COLOR),
-
-    // Context menu colors
-    COLOR_ENTRY(CONTEXT_MENU_TEXT_COLOR),
-    COLOR_ENTRY(CONTEXT_MENU_FOCUS_COLOR),
-    COLOR_ENTRY(CONTEXT_MENU_COLOR),
-    COLOR_ENTRY(CONTEXT_MENU_MORE_COLOR),
-    COLOR_ENTRY(INVISIBLE_COLOR),
-
-    // Dialog colors
-    COLOR_ENTRY(DIALOG_COLOR),
-    COLOR_ENTRY(DIALOG_BG_COLOR),
-    COLOR_ENTRY(PROGRESS_BAR_COLOR),
-    COLOR_ENTRY(PROGRESS_BAR_BG_COLOR),
-
-    // Hex editor colors
-    COLOR_ENTRY(HEX_COLOR),
-    COLOR_ENTRY(HEX_OFFSET_COLOR),
-    COLOR_ENTRY(HEX_NIBBLE_COLOR),
-
-    // Text editor colors
-    COLOR_ENTRY(TEXT_COLOR),
-    COLOR_ENTRY(TEXT_FOCUS_COLOR),
-    COLOR_ENTRY(TEXT_LINE_NUMBER_COLOR),
-    COLOR_ENTRY(TEXT_LINE_NUMBER_COLOR_FOCUS),
-    COLOR_ENTRY(TEXT_HIGHLIGHT_COLOR),
-
-    // Photo viewer colors
-    COLOR_ENTRY(PHOTO_ZOOM_COLOR),
-
-    // Audio player colors
-    COLOR_ENTRY(AUDIO_INFO_ASSIGN),
-    COLOR_ENTRY(AUDIO_INFO),
-    COLOR_ENTRY(AUDIO_SPEED),
-    COLOR_ENTRY(AUDIO_TIME_CURRENT),
-    COLOR_ENTRY(AUDIO_TIME_SLASH),
-    COLOR_ENTRY(AUDIO_TIME_TOTAL),
-    COLOR_ENTRY(AUDIO_TIME_BAR),
-    COLOR_ENTRY(AUDIO_TIME_BAR_BG),
-
-    // QR Scanner colors are defined directly in qr.c for compatibility
-  };
-
   int i;
 
-  // Load default config file
-  readConfigBuffer(&_binary_resources_default_colors_txt_start, (int)&_binary_resources_default_colors_txt_size,
-                   colors_entries, sizeof(colors_entries) / sizeof(ConfigEntry));
+  // Glass textures and the selected style (also sets all colors)
+  glassInit(vitashell_config.ui_style);
 
-  // Load custom config file
-  if (use_custom_config) {
-    char path[MAX_PATH_LENGTH];
-
-    char *theme_name = NULL;
-    ConfigEntry theme_entries[] = {
-      { "THEME_NAME", CONFIG_TYPE_STRING, (void *)&theme_name },
-    };
-
-    // Load theme config
-    readConfig("ux0:VitaShell/theme/theme.txt", theme_entries, sizeof(theme_entries) / sizeof(ConfigEntry));
-
-    if (theme_name) {
-      // Load colors config
-      snprintf(path, MAX_PATH_LENGTH, "ux0:VitaShell/theme/%s/colors.txt", theme_name);
-      readConfig(path, colors_entries, sizeof(colors_entries) / sizeof(ConfigEntry));
-      
-      // Font
-      snprintf(path, MAX_PATH_LENGTH, "ux0:VitaShell/theme/%s/font.pgf", theme_name);
-      font = vita2d_load_custom_pgf(path);
-      
-      // Load theme
-      for (i = 0; i < N_THEME_IMAGES; i++) {
-        snprintf(path, MAX_PATH_LENGTH, "ux0:VitaShell/theme/%s/%s", theme_name, theme_images[i].name);
-        if (theme_images[i].texture && *(theme_images[i].texture) == NULL)
-          *(theme_images[i].texture) = vita2d_load_PNG_file(path);
-      }
-    }
-  }
-
-  // Load default theme
+  // Icons
   for (i = 0; i < N_THEME_IMAGES; i++) {
-    if (theme_images[i].texture && *(theme_images[i].texture) == NULL && theme_images[i].default_buf)
-      *(theme_images[i].texture) = vita2d_load_PNG_buffer(theme_images[i].default_buf);
-  }
-
-  // Load default pngs
-  if (!dialog_image) {
-    dialog_image = vita2d_create_empty_texture(SCREEN_WIDTH, SCREEN_HEIGHT);
-    if (dialog_image) {
-      void *data = vita2d_texture_get_datap(dialog_image);
-      if (data) {
-        int y;
-        for (y = 0; y < SCREEN_HEIGHT; y++) {
-          int x;
-          for (x = 0; x < SCREEN_WIDTH; x++) {
-            ((uint32_t *)data)[x + SCREEN_WIDTH * y] = DIALOG_BG_COLOR;
-          }
-        }
-      }
-    }
-  }
-
-  if (!context_image) {
-    context_image = vita2d_create_empty_texture(SCREEN_WIDTH, SCREEN_HEIGHT);
-    if (context_image) {
-      void *data = vita2d_texture_get_datap(context_image);
-      if (data) {
-        int y;
-        for (y = 0; y < SCREEN_HEIGHT; y++) {
-          int x;
-          for (x = 0; x < SCREEN_WIDTH; x++) {
-            ((uint32_t *)data)[x + SCREEN_WIDTH * y] = CONTEXT_MENU_COLOR;
-          }
-        }
-      }
-    }
-  }
-
-  if (!context_more_image) {
-    context_more_image = vita2d_create_empty_texture(SCREEN_WIDTH, SCREEN_HEIGHT);
-    if (context_more_image) {
-      void *data = vita2d_texture_get_datap(context_more_image);
-      if (data) {
-        int y;
-        for (y = 0; y < SCREEN_HEIGHT; y++) {
-          int x;
-          for (x = 0; x < SCREEN_WIDTH; x++) {
-            ((uint32_t *)data)[x + SCREEN_WIDTH * y] = CONTEXT_MENU_MORE_COLOR;
-          }
-        }
-      }
-    }
-  }
-
-  if (!settings_image) {
-    settings_image = vita2d_create_empty_texture(SCREEN_WIDTH, SCREEN_HEIGHT);
-    if (settings_image) {
-      void *data = vita2d_texture_get_datap(settings_image);
-      if (data) {
-        int y;
-        for (y = 0; y < SCREEN_HEIGHT; y++) {
-          int x;
-          for (x = 0; x < SCREEN_WIDTH; x++) {
-            ((uint32_t *)data)[x + SCREEN_WIDTH * y] = SETTINGS_MENU_COLOR;
-          }
-        }
-      }
-    }
+    if (theme_images[i].texture && *(theme_images[i].texture) == NULL)
+      *(theme_images[i].texture) = vita2d_load_PNG_buffer(theme_images[i].buf);
   }
 
   // Load system fonts

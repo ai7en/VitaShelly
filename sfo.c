@@ -188,9 +188,10 @@ int SFOReader(const char *file) {
     }
 
     // Start drawing
-    startDrawing(bg_text_image);
+    startDrawing();
 
     // Draw
+    drawShellPanels(file);
     drawShellInfo(file);
     drawScrollBar(base_pos, sfo_header->count);
 

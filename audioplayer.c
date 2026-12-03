@@ -513,9 +513,10 @@ int audioPlayer(const char *file, int type, FileList *list, FileListEntry *entry
     }
 
     // Start drawing
-    startDrawing(bg_audio_image);
+    startDrawing();
 
     // Draw shell info
+    drawShellPanels(file);
     drawShellInfo(file);
 
     float cover_size = MAX_ENTRIES * FONT_Y_SPACE;
@@ -595,7 +596,7 @@ int audioPlayer(const char *file, int type, FileList *list, FileListEntry *entry
       }
     }
 
-    vita2d_draw_texture(icon, x, y + 3.0f);
+    vita2d_draw_texture_tint(icon, x, y + 3.0f, GLASS_TEXT_COLOR);
 
     // Time
     char string[32];
@@ -607,8 +608,8 @@ int audioPlayer(const char *file, int type, FileList *list, FileListEntry *entry
     pgf_draw_text(ALIGN_RIGHT(SCREEN_WIDTH-SHELL_MARGIN_X, pgf_text_width(fileinfo->strLength)), y, AUDIO_TIME_TOTAL, fileinfo->strLength);
 
     float length = SCREEN_WIDTH - 3.0f * SHELL_MARGIN_X - cover_size;
-    vita2d_draw_rectangle(x, (y) + FONT_Y_SPACE + 10.0f, length, 8, AUDIO_TIME_BAR_BG);
-    vita2d_draw_rectangle(x, (y) + FONT_Y_SPACE + 10.0f, getPercentageFunct() * length / 100.0f, 8, AUDIO_TIME_BAR);
+    drawRoundedRect(x, (y) + FONT_Y_SPACE + 10.0f, length, 8, 4.0f, AUDIO_TIME_BAR_BG);
+    drawRoundedRect(x, (y) + FONT_Y_SPACE + 10.0f, MAX(8.0f, getPercentageFunct() * length / 100.0f), 8, 4.0f, AUDIO_TIME_BAR);
 
     // End drawing
     endDrawing();

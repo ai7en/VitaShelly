@@ -12,8 +12,8 @@ endif()
 # Project start
 project(VitaShell C CXX)
 include("${VITASDK}/share/vita.cmake" REQUIRED)
-set(VITA_APP_NAME "VitaShell")
-set(VITA_TITLEID  "VITASHELL")
+set(VITA_APP_NAME "VitaShelly")
+set(VITA_TITLEID  "VITASHLY0")
 set(VITA_VERSION  "02.16")
 
 # Flags and includes
@@ -65,10 +65,7 @@ endfunction()
 file(GLOB res_files RELATIVE
   ${CMAKE_SOURCE_DIR}
   resources/umass.skprx
-  resources/default/*.png
-  resources/default/*.txt
-  resources/electron/*.png
-  resources/electron/*.txt
+  resources/glass/*.png
   resources/*.png
   resources/*.txt
   resources/*.bin
@@ -121,6 +118,7 @@ add_executable(VitaShell
   ime_dialog.c
   config.c
   theme.c
+  glass.c
   language.c
   utils.c
   elf.c
@@ -218,7 +216,7 @@ target_link_libraries(VitaShell
 
 # Vita artifacts
 vita_create_self(eboot.bin VitaShell UNSAFE)
-vita_create_vpk(VitaShell.vpk ${VITA_TITLEID} eboot.bin
+vita_create_vpk(VitaShelly.vpk ${VITA_TITLEID} eboot.bin
   VERSION ${VITA_VERSION}
   NAME ${VITA_APP_NAME}
   FILE pkg/sce_sys/icon0.png sce_sys/icon0.png
@@ -230,12 +228,12 @@ vita_create_vpk(VitaShell.vpk ${VITA_TITLEID} eboot.bin
 # Custom targets
 add_custom_target(release
   COMMAND cp eboot.bin ../release/eboot.bin
-  COMMAND cp VitaShell.vpk_param.sfo ../release/param.sfo
-  COMMAND cp VitaShell.vpk ../release/VitaShell.vpk
+  COMMAND cp VitaShelly.vpk_param.sfo ../release/param.sfo
+  COMMAND cp VitaShelly.vpk ../release/VitaShelly.vpk
   COMMAND cp ../pkg/sce_sys/livearea/contents/template.xml ../release/template.xml
   DEPENDS eboot.bin
-  DEPENDS VitaShell.vpk
-  DEPENDS VitaShell.vpk_param.sfo
+  DEPENDS VitaShelly.vpk
+  DEPENDS VitaShelly.vpk_param.sfo
 )
 
 add_custom_target(send

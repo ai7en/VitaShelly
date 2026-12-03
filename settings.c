@@ -25,7 +25,6 @@
 #include "message_dialog.h"
 #include "ime_dialog.h"
 #include "utils.h"
-#include "network_update.h"
 
 static void restartShell();
 static void rebootDevice();
@@ -34,23 +33,9 @@ static void suspendDevice();
 static void showBatteryInfo();
 
 static int changed = 0;
-static int theme = 0;
 int qr_used = 0; // QR functionality always available - no usage restrictions
 
 static volatile int auto_close_timer = 0;
-
-static void checkUpdates() {
-  // Close menu immediately
-  closeSettingsMenu();
-
-  // Start network update thread (it handles all UI internally)
-  // This reuses the existing auto-update logic which works reliably
-  SceUID thid = sceKernelCreateThread("network_update", (SceKernelThreadEntry)network_update_thread, 0x10000100, 0x10000, 0, 0, NULL);
-  if (thid >= 0)
-    sceKernelStartThread(thid, 0, NULL);
-
-  // Let the thread handle everything - no custom dialogs to avoid conflicts
-}
 
 static char spoofed_version[6];
 
@@ -62,9 +47,7 @@ static char *select_button_options[3];
 static char *focus_color_options_texts[8];
 static char *font_size_options[3];
 
-static char **theme_options = NULL;
-static int theme_count = 0;
-static char *theme_name = NULL;
+static char *style_options[UI_STYLE_COUNT];
 
 static int language_changed = 0; // Flag to track language changes
 static char *language_options[19]; // Complete language options array
@@ -81,16 +64,14 @@ static ConfigEntry settings_entries[] = {
   { "FOCUS_COLOR",        CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.focus_color },
   { "FONT_SIZE",          CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.font_size },
   { "ENABLE_TOUCH",       CONFIG_TYPE_BOOLEAN, (int *)&vitashell_config.enable_touch },
-};
-
-static ConfigEntry theme_entries[] = {
-  { "THEME_NAME", CONFIG_TYPE_STRING, (void *)&theme_name },
+  { "UI_STYLE",           CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.ui_style },
 };
 
 SettingsMenuOption main_settings[] = {
   // { VITASHELL_SETTINGS_LANGUAGE,     SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
   //   language_options, sizeof(language_options) / sizeof(char *), &language },
-  { VITASHELL_SETTINGS_THEME,           SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0, NULL, 0, NULL },
+  { VITASHELL_SETTINGS_THEME,           SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
+    style_options, UI_STYLE_COUNT, &vitashell_config.ui_style },
 
   { VITASHELL_SETTINGS_FONT_SIZE,       SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     font_size_options, 3, &vitashell_config.font_size },
@@ -101,14 +82,11 @@ SettingsMenuOption main_settings[] = {
   { VITASHELL_SETTINGS_FOCUS_COLOR,     SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     focus_color_options_texts, 8, &vitashell_config.focus_color }, // 8 colors
   { VITASHELL_SETTINGS_ENABLE_TOUCH,    SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.enable_touch },
-  { VITASHELL_SETTINGS_NO_AUTO_UPDATE,  SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.disable_autoupdate },
   { VITASHELL_SETTINGS_WARNING_MESSAGE, SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.disable_warning },
   { VITASHELL_SETTINGS_LOW_BATTERY_WARNING, SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.disable_low_battery_warning },
   { VITASHELL_SETTINGS_AUDIO_REPEAT,    SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     repeat_options, 4, &vitashell_config.audio_repeat },
   { VITASHELL_SETTINGS_BATTERY_INFO, SETTINGS_OPTION_TYPE_CALLBACK, (void *)showBatteryInfo, NULL, 0, NULL, 0, NULL },
-
-  { VITASHELL_SETTINGS_CHECK_UPDATES,  SETTINGS_OPTION_TYPE_CALLBACK, (void *)checkUpdates, NULL, 0, NULL, 0, NULL },
 
   { VITASHELL_SETTINGS_RESTART_SHELL,   SETTINGS_OPTION_TYPE_CALLBACK, (void *)restartShell, NULL, 0, NULL, 0, NULL },
 };
@@ -147,7 +125,13 @@ void loadSettingsConfig() {
   // Enable touch by default (enable_touch = 1)
   vitashell_config.enable_touch = 1;
 
-  readConfig("ux0:VitaShell/settings.txt", settings_entries, sizeof(settings_entries) / sizeof(ConfigEntry));
+  readConfig("ux0:VitaShelly/settings.txt", settings_entries, sizeof(settings_entries) / sizeof(ConfigEntry));
+
+  // Updates would fetch the original VitaShell, never do it automatically
+  vitashell_config.disable_autoupdate = 1;
+
+  if (vitashell_config.ui_style < 0 || vitashell_config.ui_style >= UI_STYLE_COUNT)
+    vitashell_config.ui_style = UI_STYLE_AURORA;
 
   // Set current font size based on config
   if (vitashell_config.font_size == 0) current_font_size = 0.75f;      // Small
@@ -158,7 +142,7 @@ void loadSettingsConfig() {
 
 void saveSettingsConfig() {
   // Save settings config file
-  writeConfig("ux0:VitaShell/settings.txt", settings_entries, sizeof(settings_entries) / sizeof(ConfigEntry));
+  writeConfig("ux0:VitaShelly/settings.txt", settings_entries, sizeof(settings_entries) / sizeof(ConfigEntry));
 
   if (sceKernelGetModel() == SCE_KERNEL_MODEL_VITATV) {
     vitashell_config.select_button = SELECT_BUTTON_MODE_FTP;
@@ -336,10 +320,9 @@ void initSettingsMenu() {
   repeat_options[3] = language_container[VITASHELL_SETTINGS_AUDIO_REPEAT_SHUFFLE] ?
     language_container[VITASHELL_SETTINGS_AUDIO_REPEAT_SHUFFLE] : "Shuffle";
 
-  theme_options = malloc(MAX_THEMES * sizeof(char *));
-
-  for (i = 0; i < MAX_THEMES; i++)
-    theme_options[i] = malloc(MAX_THEME_LENGTH);
+  // UI styles
+  for (i = 0; i < UI_STYLE_COUNT; i++)
+    style_options[i] = (char *)glassStyleName(i);
 }
 
 void openSettingsMenu() {
@@ -347,90 +330,6 @@ void openSettingsMenu() {
   settings_menu.entry_sel = 0;
   settings_menu.option_sel = 0;
   settings_scroll_pos = 0; // Reset scroll position
-
-  // Get current theme - safer memory management
-  if (theme_name) {
-    free(theme_name);
-    theme_name = NULL;
-  }
-
-  // Safely read theme config with error handling
-  if (readConfig("ux0:VitaShell/theme/theme.txt", theme_entries, sizeof(theme_entries) / sizeof(ConfigEntry)) < 0 ||
-      !theme_name) {
-    // If theme config fails to load or theme_name is NULL, initialize with safe defaults
-    if (theme_name) {
-      free(theme_name);
-    }
-    theme_name = strdup("default");
-  }
-
-  // Get theme index in main tab
-  int theme_index = -1;
-
-  int i;
-  for (i = 0; i < (sizeof(main_settings) / sizeof(SettingsMenuOption)); i++) {
-    if (main_settings[i].name == VITASHELL_SETTINGS_THEME) {
-      theme_index = i;
-      break;
-    }
-  }
-
-  // Find all themes - with better error handling
-  if (theme_index >= 0) {
-    SceUID dfd = sceIoDopen("ux0:VitaShell/theme");
-    if (dfd >= 0) {
-      theme_count = 0;
-      theme = 0;
-
-      int res = 0;
-
-      do {
-        SceIoDirent dir;
-        memset(&dir, 0, sizeof(SceIoDirent));
-
-        res = sceIoDread(dfd, &dir);
-        if (res > 0) {
-          if (SCE_S_ISDIR(dir.d_stat.st_mode) && dir.d_name[0] != '.') {
-            // Safety check for theme_name and array bounds
-            if (theme_name && strcasecmp(dir.d_name, theme_name) == 0 && theme_count < MAX_THEMES)
-              theme = theme_count;
-
-            // Ensure we don't exceed array bounds
-            if (theme_count < MAX_THEMES && theme_options[theme_count]) {
-              snprintf(theme_options[theme_count], MAX_THEME_LENGTH, "%s", dir.d_name);
-              theme_count++;
-            }
-          }
-        }
-      } while (res > 0 && theme_count < MAX_THEMES);
-
-      sceIoDclose(dfd);
-
-      // Ensure we have at least one theme option
-      if (theme_count == 0) {
-        if (theme_options[0]) {
-          snprintf(theme_options[0], MAX_THEME_LENGTH, "default");
-          theme_count = 1;
-          theme = 0;
-        }
-      }
-
-      main_settings[theme_index].options = theme_options;
-      main_settings[theme_index].n_options = theme_count;
-      main_settings[theme_index].value = &theme;
-    } else {
-      // If theme directory doesn't exist or can't be opened, use safe defaults
-      if (theme_options[0]) {
-        snprintf(theme_options[0], MAX_THEME_LENGTH, "default");
-        theme_count = 1;
-        theme = 0;
-
-        main_settings[theme_index].options = theme_options;
-        main_settings[theme_index].n_options = theme_count;
-        main_settings[theme_index].value = &theme;
-      }
-    }
-  }
 
   changed = 0;
 }
@@ -442,12 +341,6 @@ void closeSettingsMenu() {
   if (changed) {
     saveSettingsConfig();
 
-    // Save theme config file - with safety checks
-    if (theme < theme_count && theme >= 0 && theme_options[theme]) {
-      theme_entries[0].value = &theme_options[theme];
-      writeConfig("ux0:VitaShell/theme/theme.txt", theme_entries, sizeof(theme_entries) / sizeof(ConfigEntry));
-    }
-    theme_entries[0].value = (void *)&theme_name;
   }
 
   // If language changed, ask for restart
@@ -468,6 +361,10 @@ int getSettingsMenuStatus() {
 }
 
 void drawSettingsMenu() {
+  // Apply the style selected in the menu right away
+  if (glassGetStyle() != vitashell_config.ui_style)
+    glassSetStyle(vitashell_config.ui_style);
+
   if (settings_menu.status == SETTINGS_MENU_CLOSED)
     return;
 
@@ -489,12 +386,11 @@ void drawSettingsMenu() {
     }
   }
 
-  // Safety check for texture
-  if (!settings_image)
-    return;
-
-  // Draw settings menu
-  vita2d_draw_texture(settings_image, 0.0f, SCREEN_HEIGHT - settings_menu.cur_pos);
+  // Dimmed background and glass panel sliding up from the bottom
+  float menu_y = SCREEN_HEIGHT - settings_menu.cur_pos;
+  int dim_alpha = (int)((GLASS_DIM_COLOR >> 24) * (settings_menu.cur_pos / (float)SCREEN_HEIGHT));
+  vita2d_draw_rectangle(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT, (GLASS_DIM_COLOR & 0x00FFFFFF) | ((uint32_t)dim_alpha << 24));
+  drawGlassModalPanel(SHELL_PANEL_X, menu_y + 8.0f, SHELL_PANEL_WIDTH, SCREEN_HEIGHT - 16.0f, 26.0f);
 
   float y = SCREEN_HEIGHT - settings_menu.cur_pos + START_Y;
 
@@ -575,7 +471,7 @@ void drawSettingsMenu() {
 
       // Focus for selected visible option
       if (is_selected)
-        vita2d_draw_rectangle(SHELL_MARGIN_X, y + 3.0f, MARK_WIDTH, FONT_Y_SPACE, SETTINGS_MENU_FOCUS_COLOR);
+        drawFocusCapsule(SHELL_MARGIN_X - 6.0f, y + 2.0f, MARK_WIDTH + 12.0f, FONT_Y_SPACE);
 
       if (options[j].type == SETTINGS_OPTION_TYPE_CALLBACK) {
         char *option_name = language_container[options[j].name] ?

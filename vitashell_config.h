@@ -42,6 +42,7 @@ typedef struct {
   int audio_repeat; // New for audio repeat mode
   int font_size; // New for font size setting
   int enable_touch; // New for touch input toggle
+  int ui_style; // UI style: see enum UiStyles in glass.h
 } VitaShellConfig;
 
 // QR functionality always available - no usage restrictions

@@ -913,9 +913,10 @@ int textViewer(const char *file) {
     }
 
     // Start drawing
-    startDrawing(bg_text_image);
+    startDrawing();
 
     // Draw shell info
+    drawShellPanels(file);
     drawShellInfo(file);
 
     // Draw scroll bar

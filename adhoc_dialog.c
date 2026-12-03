@@ -779,13 +779,7 @@ void drawAdhocDialog() {
     return;
 
   // Dialog background
-  float dialog_width = vita2d_texture_get_width(dialog_image);
-  float dialog_height = vita2d_texture_get_height(dialog_image);
-  vita2d_draw_texture_scale_rotate_hotspot(dialog_image, adhoc_dialog.x + adhoc_dialog.width / 2.0f,
-                                           adhoc_dialog.y + adhoc_dialog.height / 2.0f,
-                                           adhoc_dialog.scale * (adhoc_dialog.width/dialog_width),
-                                           adhoc_dialog.scale * (adhoc_dialog.height/dialog_height),
-                                           0.0f, dialog_width / 2.0f, dialog_height / 2.0f);
+  drawGlassDialog(adhoc_dialog.x, adhoc_dialog.y, adhoc_dialog.width, adhoc_dialog.height, adhoc_dialog.scale);
 
   if (adhoc_dialog.status == ADHOC_DIALOG_OPENED) {
     float string_y = adhoc_dialog.y + SHELL_MARGIN_Y - 2.0f;

@@ -279,11 +279,7 @@ int drawUncommonDialog() {
     return 0;
 
   // Dialog background
-  vita2d_draw_texture_scale_rotate_hotspot(dialog_image, uncommon_dialog.x + uncommon_dialog.width / 2.0f,
-                                           uncommon_dialog.y + uncommon_dialog.height / 2.0f,
-                                           uncommon_dialog.scale * (uncommon_dialog.width / vita2d_texture_get_width(dialog_image)),
-                                           uncommon_dialog.scale * (uncommon_dialog.height / vita2d_texture_get_height(dialog_image)),
-                                           0.0f, vita2d_texture_get_width(dialog_image) / 2.0f, vita2d_texture_get_height(dialog_image) / 2.0f);
+  drawGlassDialog(uncommon_dialog.x, uncommon_dialog.y, uncommon_dialog.width, uncommon_dialog.height, uncommon_dialog.scale);
 
   // Easing out
   if (uncommon_dialog.dialog_status == UNCOMMON_DIALOG_CLOSING) {
@@ -362,8 +358,8 @@ int drawUncommonDialog() {
     if (uncommon_dialog.mode == SCE_MSG_DIALOG_MODE_PROGRESS_BAR) {
       float width = uncommon_dialog.width - 2.0f * SHELL_MARGIN_X;
       float x = uncommon_dialog.x + SHELL_MARGIN_X;
-      vita2d_draw_rectangle(x, string_y + 10.0f, width, UNCOMMON_DIALOG_PROGRESS_BAR_HEIGHT, PROGRESS_BAR_BG_COLOR);
-      vita2d_draw_rectangle(x, string_y + 10.0f, uncommon_dialog.progress * width / 100.0f, UNCOMMON_DIALOG_PROGRESS_BAR_HEIGHT, PROGRESS_BAR_COLOR);
+      drawRoundedRect(x, string_y + 10.0f, width, UNCOMMON_DIALOG_PROGRESS_BAR_HEIGHT, 4.0f, PROGRESS_BAR_BG_COLOR);
+      drawRoundedRect(x, string_y + 10.0f, MAX(UNCOMMON_DIALOG_PROGRESS_BAR_HEIGHT, uncommon_dialog.progress * width / 100.0f), UNCOMMON_DIALOG_PROGRESS_BAR_HEIGHT, 4.0f, PROGRESS_BAR_COLOR);
 
       char string[8];
       sprintf(string, "%d%%", uncommon_dialog.progress);
