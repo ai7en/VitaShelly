@@ -27,7 +27,8 @@
 #include "language.h"
 #include "utils.h"
 
-#define BASE_ADDRESS "https://raw.githubusercontent.com/theheroGAC/VitaShell/master/release"
+// Built by GitHub Actions and published on the dist branch of this repository
+#define BASE_ADDRESS "https://raw.githubusercontent.com/ai7en/VitaShelly/dist"
 #define VERSION_URL "/version.bin"
 #define VITASHELL_UPDATE_FILE "ux0:VitaShelly/internal/VitaShell.vpk"
 #define VITASHELL_VERSION_FILE "ux0:VitaShelly/internal/version.bin"
@@ -97,7 +98,7 @@ int network_update_thread(SceSize args, void *argp) {
         }
 
         // Yes
-        return downloadFileProcess(BASE_ADDRESS "/VitaShell.vpk?inline=false", VITASHELL_UPDATE_FILE, DIALOG_STEP_DOWNLOADED);
+        return downloadFileProcess(BASE_ADDRESS "/VitaShelly.vpk", VITASHELL_UPDATE_FILE, DIALOG_STEP_DOWNLOADED);
       }
     }
   }

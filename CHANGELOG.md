@@ -4,7 +4,7 @@
 - Three styles: Aurora, Frost, Ember (Settings -> Theme)
 - Removed Default/Electron themes and external theme loading
 - Own title ID (VITASHLY0) and data folder (ux0:VitaShelly/), can be installed next to VitaShell
-- Removed online update check and auto update
+- In-app update from this repository (Settings -> Check for updates, optional auto check); updater has its own title ID
 
 # VitaShell 2.15 (mod by theheroGAC)
 

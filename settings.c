@@ -21,6 +21,7 @@
 #include "init.h"
 #include "theme.h"
 #include "language.h"
+#include "network_update.h"
 #include "settings.h"
 #include "message_dialog.h"
 #include "ime_dialog.h"
@@ -36,6 +37,16 @@ static int changed = 0;
 int qr_used = 0; // QR functionality always available - no usage restrictions
 
 static volatile int auto_close_timer = 0;
+
+static void checkUpdates() {
+  // Close menu immediately
+  closeSettingsMenu();
+
+  // The update thread handles all dialogs itself
+  SceUID thid = sceKernelCreateThread("network_update", (SceKernelThreadEntry)network_update_thread, 0x10000100, 0x10000, 0, 0, NULL);
+  if (thid >= 0)
+    sceKernelStartThread(thid, 0, NULL);
+}
 
 static char spoofed_version[6];
 
@@ -86,6 +97,8 @@ SettingsMenuOption main_settings[] = {
   { VITASHELL_SETTINGS_LOW_BATTERY_WARNING, SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.disable_low_battery_warning },
   { VITASHELL_SETTINGS_AUDIO_REPEAT,    SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     repeat_options, 4, &vitashell_config.audio_repeat },
+  { VITASHELL_SETTINGS_NO_AUTO_UPDATE,  SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.disable_autoupdate },
+  { VITASHELL_SETTINGS_CHECK_UPDATES,   SETTINGS_OPTION_TYPE_CALLBACK, (void *)checkUpdates, NULL, 0, NULL, 0, NULL },
   { VITASHELL_SETTINGS_BATTERY_INFO, SETTINGS_OPTION_TYPE_CALLBACK, (void *)showBatteryInfo, NULL, 0, NULL, 0, NULL },
 
   { VITASHELL_SETTINGS_RESTART_SHELL,   SETTINGS_OPTION_TYPE_CALLBACK, (void *)restartShell, NULL, 0, NULL, 0, NULL },
@@ -126,9 +139,6 @@ void loadSettingsConfig() {
   vitashell_config.enable_touch = 1;
 
   readConfig("ux0:VitaShelly/settings.txt", settings_entries, sizeof(settings_entries) / sizeof(ConfigEntry));
-
-  // Updates would fetch the original VitaShell, never do it automatically
-  vitashell_config.disable_autoupdate = 1;
 
   if (vitashell_config.ui_style < 0 || vitashell_config.ui_style >= UI_STYLE_COUNT)
     vitashell_config.ui_style = UI_STYLE_AURORA;

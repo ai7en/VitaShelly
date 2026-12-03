@@ -1091,7 +1091,7 @@ int dialogSteps() {
     case DIALOG_STEP_EXTRACTED:
     {
 			removePath("ux0:patch/VITASHLY0", NULL);
-      launchAppByUriExit("VSUPDATER");
+      launchAppByUriExit("VSHLYUPDT");
       setDialogStep(DIALOG_STEP_NONE);
       break;
     }
@@ -1516,6 +1516,13 @@ int main(int argc, const char *argv[]) {
   initContextMenuWidth();
   initTextContextMenuWidth();
   
+  // Automatic update check (off by default, see Settings)
+  if (!vitashell_config.disable_autoupdate) {
+    SceUID thid = sceKernelCreateThread("network_update_thread", network_update_thread, 0x10000100, 0x100000, 0, 0, NULL);
+    if (thid >= 0)
+      sceKernelStartThread(thid, 0, NULL);
+  }
+
   // File browser
   browserMain();
 

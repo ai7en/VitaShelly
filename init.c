@@ -296,8 +296,8 @@ void initVitaShell() {
   initPowerTickThread();
 
   // Delete VitaShell updater if available
-  if (checkAppExist("VSUPDATER")) {
-    deleteApp("VSUPDATER");
+  if (checkAppExist("VSHLYUPDT")) {
+    deleteApp("VSHLYUPDT");
   }
 
   // Install default files

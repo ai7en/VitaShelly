@@ -1,0 +1,69 @@
+name: Build VitaShelly
+
+on:
+  push:
+    branches: [master, main, ui/glass-styles]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: vitasdk/vitasdk:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install missing libraries
+        run: |
+          if command -v vdpm >/dev/null 2>&1; then
+            vdpm ftpvita vita2d libvorbis libogg libpng libjpeg-turbo zlib quirc onigmo libarchive bzip2 xz openssl expat curl taihen || true
+          fi
+
+      - name: Build
+        run: |
+          mkdir build && cd build
+          cmake ..
+          cd modules/kernel && make && cd ../patch && make && cd ../usbdevice && make && cd ../user && make && cd ../..
+          make
+
+      - name: Name the package after its version
+        id: ver
+        run: |
+          MAJOR=$(grep -oP 'VITASHELL_VERSION_MAJOR 0x\K[0-9a-fA-F]+' main.h)
+          MINOR=$(grep -oP 'VITASHELL_VERSION_MINOR 0x\K[0-9a-fA-F]+' main.h)
+          VERSION="$((16#$MAJOR)).$(printf '%02d' $((16#$MINOR)))"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          mkdir -p out
+          cp build/VitaShelly.vpk "out/VitaShelly-v$VERSION.vpk"
+          # version.bin: little-endian uint32 (major << 24 | minor << 16)
+          printf "\\x00\\x00\\x$(printf '%02x' $((16#$MINOR)))\\x$(printf '%02x' $((16#$MAJOR)))" > out/version.bin
+          cp build/VitaShelly.vpk out/VitaShelly.vpk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VitaShelly-v${{ steps.ver.outputs.version }}
+          path: out/VitaShelly-v${{ steps.ver.outputs.version }}.vpk
+
+      # The app updates itself from the dist branch (see network_update.c)
+      - name: Publish update to the dist branch
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          mkdir -p /tmp/dist && cp out/VitaShelly.vpk out/version.bin /tmp/dist/
+          git checkout --orphan dist-tmp
+          git rm -rf . > /dev/null
+          cp /tmp/dist/* .
+          git add VitaShelly.vpk version.bin
+          git commit -m "VitaShelly v${{ steps.ver.outputs.version }}"
+          git push -f origin HEAD:dist
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/VitaShelly-v${{ steps.ver.outputs.version }}.vpk

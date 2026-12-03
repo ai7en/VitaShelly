@@ -11,7 +11,7 @@ It installs **next to the original VitaShell**: title ID `VITASHLY0`, data folde
   - **Ember**: warm dark glass
 - The old Default/Electron themes and the external theme loader (`theme.txt`, `colors.txt`, wallpapers) were removed
 - Focus color in Settings: the first option follows the style accent
-- Online update checks are removed, because they would install the original VitaShell
+- Updates come from this repository (branch `dist`, built by GitHub Actions as `VitaShelly-vX.YY.vpk`), never from the original VitaShell. Settings -> Check for updates
 
 ## Changelog
 See [CHANGELOG.md](CHANGELOG.md)
@@ -65,8 +65,8 @@ This modified version with touch support can be found at: **https://github.com/t
 Install [Vita SDK](https://github.com/vitasdk) and build this modified version using:
 
 ```
-git clone https://github.com/theheroGAC/VitaShell
-cd VitaShell/
+git clone https://github.com/ai7en/VitaShelly
+cd VitaShelly/
 mkdir build && cd build && cmake .. && cd modules/kernel && make && cd ../patch && make && cd ../usbdevice && make && cd ../user && make && cd ../.. && make
 ```
 
