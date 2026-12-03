@@ -212,6 +212,8 @@ target_link_libraries(VitaShell
   curl
   ssl
   crypto
+  zstd
+  pthread
 )
 
 # Vita artifacts
