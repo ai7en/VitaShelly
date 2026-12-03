@@ -19,6 +19,7 @@ jobs:
       - name: Install missing libraries
         run: |
           if command -v vdpm >/dev/null 2>&1; then
+            vdpm -Ss "vita2d\|ftpvita" || true
             vdpm ftpvita vita2d libvorbis libogg libpng libjpeg-turbo zlib quirc onigmo libarchive bzip2 xz openssl expat curl taihen || true
           fi
 
