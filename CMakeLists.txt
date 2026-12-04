@@ -14,7 +14,7 @@ project(VitaShell C CXX)
 include("${VITASDK}/share/vita.cmake" REQUIRED)
 set(VITA_APP_NAME "VitaShelly")
 set(VITA_TITLEID  "VITASHLY0")
-set(VITA_VERSION  "02.20")
+set(VITA_VERSION  "02.21")
 
 # Flags and includes
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=gnu11 -Wall -O3 -Wno-unused-variable -Wno-unused-but-set-variable -Wno-format-truncation -fno-lto")
@@ -122,6 +122,7 @@ add_executable(VitaShell
   cso.c
   cso_process.c
   chd_convert.c
+  chd_write.c
   libchdr/src/libchdr_bitstream.c
   libchdr/src/libchdr_cdrom.c
   libchdr/src/libchdr_chd.c

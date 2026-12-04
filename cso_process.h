@@ -10,6 +10,7 @@ typedef struct {
   char cue[MAX_PATH_LENGTH];
   int decompress;
   int chd;
+  int chd_pack;
 } CsoArguments;
 
 int cso_thread(SceSize args_size, CsoArguments *args);

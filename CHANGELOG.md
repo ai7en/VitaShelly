@@ -1,3 +1,7 @@
+# VitaShelly 2.21
+
+- Compress to CHD: More -> "Compress to CHD" on .cue (with its .bin files) and .iso files (CHD v5, zlib)
+
 # VitaShelly 2.20
 
 - CHD -> BIN/CUE: More -> "Extract CHD to BIN/CUE" on .chd files (CD images, PS1 and others), based on libchdr

@@ -9,6 +9,7 @@
 #include "cso_process.h"
 #include "cso.h"
 #include "chd_convert.h"
+#include "chd_write.h"
 #include "file.h"
 #include "utils.h"
 
@@ -32,6 +33,37 @@ int cso_thread(SceSize args_size, CsoArguments *args) {
 
   // Size used for progress and free space check
   uint64_t size = 0;
+
+  if (args->chd_pack) {
+    int64_t raw = chdWriteSize(args->src);
+    if (raw <= 0) {
+      closeWaitDialog();
+      setDialogStep(DIALOG_STEP_CANCELED);
+      errorDialog(CHDW_ERR_CUE);
+      goto EXIT;
+    }
+
+    if (checkMemoryCardFreeSpace(args->dst, (uint64_t)raw / 10 * 9))
+      goto EXIT;
+
+    thid = createStartUpdateThread((uint64_t)raw, 1);
+
+    int pres = chdWrite(args->src, args->dst, 6, csoProgress, NULL);
+    if (pres <= 0) {
+      closeWaitDialog();
+      setDialogStep(DIALOG_STEP_CANCELED);
+      errorDialog(pres);
+      goto EXIT;
+    }
+
+    sceMsgDialogProgressBarSetValue(SCE_MSG_DIALOG_PROGRESSBAR_TARGET_BAR_DEFAULT, 100);
+    sceKernelDelayThread(COUNTUP_WAIT);
+    sceMsgDialogClose();
+
+    setCompressName(args->name);
+    setDialogStep(DIALOG_STEP_COMPRESSED);
+    goto EXIT;
+  }
 
   if (args->chd) {
     int64_t frames = chdCdFrames(args->src);
