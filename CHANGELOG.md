@@ -1,3 +1,7 @@
+# VitaShelly 2.20
+
+- CHD -> BIN/CUE: More -> "Extract CHD to BIN/CUE" on .chd files (CD images, PS1 and others), based on libchdr
+
 # VitaShelly 2.19
 
 - ISO <-> CSO conversion: More -> "Compress to CSO" on .iso files and "Decompress CSO" on .cso files

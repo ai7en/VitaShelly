@@ -153,6 +153,7 @@ enum MenuMoreEntrys {
   MENU_MORE_ENTRY_EXPORT_MEDIA,
   MENU_MORE_ENTRY_TO_CSO,
   MENU_MORE_ENTRY_FROM_CSO,
+  MENU_MORE_ENTRY_CHD_TO_BINCUE,
 };
 
 MenuEntry menu_more_entries[] = {
@@ -165,6 +166,7 @@ MenuEntry menu_more_entries[] = {
   { EXPORT_MEDIA,     7, 0, CTX_INVISIBLE },
   { TO_CSO,           8, 0, CTX_INVISIBLE },
   { FROM_CSO,         9, 0, CTX_INVISIBLE },
+  { CHD_TO_BINCUE,   10, 0, CTX_INVISIBLE },
 };
 
 #define N_MENU_MORE_ENTRIES (sizeof(menu_more_entries) / sizeof(MenuEntry))
@@ -658,6 +660,7 @@ void setContextMenuMoreVisibilities() {
                   !(pfs_mounted_path[0] && strstr(file_list.path, pfs_mounted_path) && read_only);
     menu_more_entries[MENU_MORE_ENTRY_TO_CSO].visibility = (is_file && ext && strcasecmp(ext, ".iso") == 0) ? CTX_VISIBLE : CTX_INVISIBLE;
     menu_more_entries[MENU_MORE_ENTRY_FROM_CSO].visibility = (is_file && ext && strcasecmp(ext, ".cso") == 0) ? CTX_VISIBLE : CTX_INVISIBLE;
+    menu_more_entries[MENU_MORE_ENTRY_CHD_TO_BINCUE].visibility = (is_file && ext && strcasecmp(ext, ".chd") == 0) ? CTX_VISIBLE : CTX_INVISIBLE;
   }
 
   // Go to first entry
@@ -1280,12 +1283,14 @@ static int contextMenuMoreEnterCallback(int sel, void *context) {
 
     case MENU_MORE_ENTRY_TO_CSO:
     case MENU_MORE_ENTRY_FROM_CSO:
+    case MENU_MORE_ENTRY_CHD_TO_BINCUE:
     {
       FileListEntry *file_entry = fileListGetNthEntry(&file_list, base_pos + rel_pos);
       if (file_entry) {
         static CsoArguments cso_args;
         memset(&cso_args, 0, sizeof(cso_args));
         cso_args.decompress = (sel == MENU_MORE_ENTRY_FROM_CSO);
+        cso_args.chd = (sel == MENU_MORE_ENTRY_CHD_TO_BINCUE);
 
         snprintf(cso_args.src, MAX_PATH_LENGTH, "%s%s", file_list.path, file_entry->name);
 
@@ -1293,10 +1298,17 @@ static int contextMenuMoreEnterCallback(int sel, void *context) {
         char *dot = strrchr(cso_args.name, '.');
         if (dot)
           *dot = '\0';
-        strncat(cso_args.name, cso_args.decompress ? ".iso" : ".cso", MAX_NAME_LENGTH - strlen(cso_args.name) - 1);
+        strncat(cso_args.name, cso_args.chd ? ".bin" : (cso_args.decompress ? ".iso" : ".cso"), MAX_NAME_LENGTH - strlen(cso_args.name) - 1);
         snprintf(cso_args.dst, MAX_PATH_LENGTH, "%s%s", file_list.path, cso_args.name);
 
-        if (checkFileExist(cso_args.dst)) {
+        if (cso_args.chd) {
+          snprintf(cso_args.cue, MAX_PATH_LENGTH, "%s", cso_args.dst);
+          char *cdot = strrchr(cso_args.cue, '.');
+          if (cdot)
+            strcpy(cdot, ".cue");
+        }
+
+        if (checkFileExist(cso_args.dst) || (cso_args.chd && checkFileExist(cso_args.cue))) {
           initMessageDialog(SCE_MSG_DIALOG_BUTTON_TYPE_OK, language_container[TARGET_EXISTS]);
           setDialogStep(DIALOG_STEP_ERROR);
         } else {

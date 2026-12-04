@@ -14,7 +14,7 @@ project(VitaShell C CXX)
 include("${VITASDK}/share/vita.cmake" REQUIRED)
 set(VITA_APP_NAME "VitaShelly")
 set(VITA_TITLEID  "VITASHLY0")
-set(VITA_VERSION  "02.19")
+set(VITA_VERSION  "02.20")
 
 # Flags and includes
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=gnu11 -Wall -O3 -Wno-unused-variable -Wno-unused-but-set-variable -Wno-format-truncation -fno-lto")
@@ -121,6 +121,23 @@ add_executable(VitaShell
   glass.c
   cso.c
   cso_process.c
+  chd_convert.c
+  libchdr/src/libchdr_bitstream.c
+  libchdr/src/libchdr_cdrom.c
+  libchdr/src/libchdr_chd.c
+  libchdr/src/libchdr_codec_avhuff.c
+  libchdr/src/libchdr_codec_cdfl.c
+  libchdr/src/libchdr_codec_cdlz.c
+  libchdr/src/libchdr_codec_cdzl.c
+  libchdr/src/libchdr_codec_cdzs.c
+  libchdr/src/libchdr_codec_flac.c
+  libchdr/src/libchdr_codec_huff.c
+  libchdr/src/libchdr_codec_lzma.c
+  libchdr/src/libchdr_codec_zlib.c
+  libchdr/src/libchdr_codec_zstd.c
+  libchdr/src/libchdr_flac.c
+  libchdr/src/libchdr_huffman.c
+  libchdr/deps/lzma-26.02/src/LzmaDec.c
   language.c
   utils.c
   elf.c
@@ -149,6 +166,9 @@ add_executable(VitaShell
   libmad/synth.c
   libmad/timer.c
 )
+
+# libchdr uses the system zlib and zstd
+set_property(TARGET VitaShell APPEND PROPERTY COMPILE_DEFINITIONS CHDR_SYSTEM_ZLIB CHDR_SYSTEM_ZSTD)
 
 # Dependencies
 add_dependencies(VitaShell vitashell_user_stubs)

@@ -7,7 +7,9 @@ typedef struct {
   char src[MAX_PATH_LENGTH];
   char dst[MAX_PATH_LENGTH];
   char name[MAX_NAME_LENGTH];
+  char cue[MAX_PATH_LENGTH];
   int decompress;
+  int chd;
 } CsoArguments;
 
 int cso_thread(SceSize args_size, CsoArguments *args);

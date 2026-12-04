@@ -8,11 +8,17 @@
 #include "io_process.h"
 #include "cso_process.h"
 #include "cso.h"
+#include "chd_convert.h"
 #include "file.h"
 #include "utils.h"
 
 static int csoProgress(uint64_t done, uint64_t total, void *user) {
   SetProgress(done, total);
+  return cancelHandler();
+}
+
+static int chdProgress(uint64_t done, uint64_t total, void *user) {
+  SetProgress(done * 2352, total * 2352);
   return cancelHandler();
 }
 
@@ -26,6 +32,39 @@ int cso_thread(SceSize args_size, CsoArguments *args) {
 
   // Size used for progress and free space check
   uint64_t size = 0;
+
+  if (args->chd) {
+    int64_t frames = chdCdFrames(args->src);
+    if (frames <= 0) {
+      closeWaitDialog();
+      setDialogStep(DIALOG_STEP_CANCELED);
+      errorDialog(CHDCONV_ERR_FORMAT);
+      goto EXIT;
+    }
+
+    // Progress is counted in frames
+    if (checkMemoryCardFreeSpace(args->dst, (uint64_t)frames * 2352))
+      goto EXIT;
+
+    thid = createStartUpdateThread((uint64_t)frames * 2352, 1);
+
+    int cres = chdToBinCue(args->src, args->dst, args->cue, args->name, chdProgress, NULL);
+    if (cres <= 0) {
+      closeWaitDialog();
+      setDialogStep(DIALOG_STEP_CANCELED);
+      errorDialog(cres);
+      goto EXIT;
+    }
+
+    sceMsgDialogProgressBarSetValue(SCE_MSG_DIALOG_PROGRESSBAR_TARGET_BAR_DEFAULT, 100);
+    sceKernelDelayThread(COUNTUP_WAIT);
+    sceMsgDialogClose();
+
+    setCompressName(args->name);
+    setDialogStep(DIALOG_STEP_COMPRESSED);
+    goto EXIT;
+  }
+
   SceUID fd = sceIoOpen(args->src, SCE_O_RDONLY, 0);
   if (fd < 0) {
     closeWaitDialog();
