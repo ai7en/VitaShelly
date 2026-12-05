@@ -43,9 +43,10 @@ static void checkUpdates() {
   closeSettingsMenu();
 
   // The update thread handles all dialogs itself
+  static int manual = 1;
   SceUID thid = sceKernelCreateThread("network_update", (SceKernelThreadEntry)network_update_thread, 0x10000100, 0x10000, 0, 0, NULL);
   if (thid >= 0)
-    sceKernelStartThread(thid, 0, NULL);
+    sceKernelStartThread(thid, sizeof(manual), &manual);
 }
 
 static char spoofed_version[6];

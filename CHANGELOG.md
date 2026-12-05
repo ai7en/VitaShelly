@@ -1,3 +1,8 @@
+# VitaShelly 2.26
+
+- Installing a VitaShelly .vpk from the file browser now goes through the updater app (fixes error 0x80101114)
+- Update check shows why it failed (curl error, HTTP code, reply size) instead of "no updates"
+
 # VitaShelly 2.25
 
 - Five more UI styles: Midnight (near-black), Graphite (neutral dark), Forest (dark green), Sunset (dark magenta), Sakura (light pink)

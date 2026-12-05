@@ -17,6 +17,7 @@
 */
 
 #include "main.h"
+#include "network_update.h"
 #include "io_process.h"
 #include "package_installer.h"
 #include "archive.h"
@@ -333,6 +334,19 @@ int installPackage(const char *file) {
   res = archiveClose();
   if (res < 0)
     return res;
+
+  // A package for VitaShelly itself cannot be installed while it is running: hand it over to the updater app
+  {
+    void *sfo = NULL;
+    if (allocateReadFile(PACKAGE_DIR "/sce_sys/param.sfo", &sfo) >= 0) {
+      char self_id[12];
+      memset(self_id, 0, sizeof(self_id));
+      getSfoString(sfo, "TITLE_ID", self_id, sizeof(self_id));
+      free(sfo);
+      if (strcmp(self_id, VITASHELL_TITLEID) == 0)
+        return installSelfViaUpdater();
+    }
+  }
 
   // Make head.bin
   res = makeHeadBin();

@@ -16,6 +16,8 @@
   along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include <curl/curl.h>
+
 #include "main.h"
 #include "io_process.h"
 #include "network_update.h"
@@ -50,10 +52,21 @@ static int autoCloseNoUpdateThread(SceSize args, void *argp) {
 }
 
 int network_update_thread(SceSize args, void *argp) {
-  int64_t size = 0;
+  int64_t size = -1;
   long code = 0;
+  int manual = (args >= sizeof(int) && argp && *(int *)argp);
+  char diag[160];
+  diag[0] = '\0';
+  download_last_curl_error = 0;
   // Prepare the update check URL
-  if (getDownloadFileInfo(BASE_ADDRESS VERSION_URL, &size, NULL, &code) >= 0 && size == sizeof(uint32_t)) {
+  int info_res = getDownloadFileInfo(BASE_ADDRESS VERSION_URL, &size, NULL, &code);
+  if (!(info_res >= 0 && size == sizeof(uint32_t))) {
+    snprintf(diag, sizeof(diag), "Update check failed: %s (curl %d, HTTP %ld, size %lld)",
+             download_last_curl_error ? curl_easy_strerror((CURLcode)download_last_curl_error) : "unexpected reply",
+             download_last_curl_error, code, (long long)size);
+  }
+
+  if (info_res >= 0 && size == sizeof(uint32_t)) {
     uint64_t value = 0;
   
     FileProcessParam param;
@@ -106,11 +119,14 @@ int network_update_thread(SceSize args, void *argp) {
 EXIT:
   // If no update dialog was shown and we're coming from manual check,
   // show "no updates available" message
-  if (getDialogStep() == DIALOG_STEP_NONE) {
+  if (getDialogStep() == DIALOG_STEP_NONE && diag[0] && manual) {
+    initMessageDialog(SCE_MSG_DIALOG_BUTTON_TYPE_OK, "%s", diag);
+    setDialogStep(DIALOG_STEP_UPDATE_NONE_AVAILABLE);
+  } else if (getDialogStep() == DIALOG_STEP_NONE) {
     initMessageDialog(SCE_MSG_DIALOG_BUTTON_TYPE_OK, language_container[NO_UPDATES_AVAILABLE]);
     setDialogStep(DIALOG_STEP_UPDATE_NONE_AVAILABLE);
 
-    // Auto-close after 2.5 seconds in background
+    // Auto-close after 2.5 seconds in background (not for error details)
     SceUID closeThid = sceKernelCreateThread("auto_close_no_update",
                                             (SceKernelThreadEntry)autoCloseNoUpdateThread,
                                             0x10000100, 0x10000, 0, 0, NULL);
@@ -139,6 +155,34 @@ int installUpdater() {
 
   // Promote app
   return promoteApp(PACKAGE_DIR);
+}
+
+// Installs the package that was just extracted to PACKAGE_DIR over the running VitaShelly:
+// the running app cannot be replaced directly (error 0x80101114), so the separate updater app does it.
+int installSelfViaUpdater() {
+  const char *stash = "ux0:data/pkg_self";
+
+  removePath(stash, NULL);
+  int res = sceIoRename(PACKAGE_DIR, stash);
+  if (res < 0)
+    return res;
+
+  res = installUpdater(); // also cleans PACKAGE_DIR
+  removePath(PACKAGE_DIR, NULL);
+
+  int res2 = sceIoRename(stash, PACKAGE_DIR);
+  if (res < 0)
+    return res;
+  if (res2 < 0)
+    return res2;
+
+  res = makeHeadBin();
+  if (res < 0)
+    return res;
+
+  // The updater promotes PACKAGE_DIR and starts VitaShelly again
+  launchAppByUriExit("VSHLYUPDT");
+  return 0;
 }
 
 int update_extract_thread(SceSize args, void *argp) {

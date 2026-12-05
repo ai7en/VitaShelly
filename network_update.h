@@ -21,5 +21,6 @@
 
 int network_update_thread(SceSize args, void *argp);
 int update_extract_thread(SceSize args, void *argp);
+int installSelfViaUpdater();
 
 #endif

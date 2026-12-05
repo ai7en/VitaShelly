@@ -147,6 +147,8 @@ size_t header_cb(char *buffer, size_t size, size_t nitems, void *userdata)
     return nitems * size;
 }
 
+int download_last_curl_error = 0;
+
 int getDownloadFileInfo(const char* url, int64_t* size, char** fileName, long* response_code)
 {
     CURL *curl;
@@ -172,6 +174,7 @@ int getDownloadFileInfo(const char* url, int64_t* size, char** fileName, long* r
         }
 
         res = curl_easy_perform(curl);
+        download_last_curl_error = (int)res;
 
         // try to get size
         curl_easy_getinfo(curl, CURLINFO_CONTENT_LENGTH_DOWNLOAD_T, size);

@@ -25,6 +25,7 @@
 #ifndef __NETWORK_DOWNLOAD_H__
 #define __NETWORK_DOWNLOAD_H__
 
+extern int download_last_curl_error; // CURLcode of the last getDownloadFileInfo
 int getDownloadFileInfo(const char* url, int64_t* size, char** fileName, long* response_code);
 int downloadFile(const char *src, const char *dst, FileProcessParam *param);
 int downloadFileProcess(const char *url, const char *dest, int successStep);
