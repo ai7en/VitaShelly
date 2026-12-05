@@ -26,6 +26,11 @@ enum UiStyles {
   UI_STYLE_AURORA, // dark, cold glass (default)
   UI_STYLE_FROST,  // light frosted glass
   UI_STYLE_EMBER,  // warm dark glass
+  UI_STYLE_MIDNIGHT, // near-black (OLED friendly)
+  UI_STYLE_GRAPHITE, // neutral dark grey
+  UI_STYLE_FOREST,   // dark green
+  UI_STYLE_SUNSET,   // dark magenta / coral
+  UI_STYLE_SAKURA,   // light pink
   UI_STYLE_COUNT
 };
 

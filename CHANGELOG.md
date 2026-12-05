@@ -1,3 +1,7 @@
+# VitaShelly 2.25
+
+- Five more UI styles: Midnight (near-black), Graphite (neutral dark), Forest (dark green), Sunset (dark magenta), Sakura (light pink)
+
 # VitaShelly 2.24
 
 - Free space bar follows the accent palette (turns red below 5% free)
