@@ -1,3 +1,7 @@
+# VitaShelly 2.23
+
+- Settings: accent palette (folders, archives, images, focus) with 6 palettes: Ice, Violet, Mint, Rose, Azure + Gold, Mono
+
 # VitaShelly 2.22
 
 - Settings: compression level for CSO/CHD (Fast / Normal / Maximum)

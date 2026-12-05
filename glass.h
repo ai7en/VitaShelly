@@ -45,6 +45,10 @@ void glassFinish();
 // Applies a style at runtime (regenerates background, updates theme colors)
 void glassSetStyle(int style);
 int glassGetStyle();
+void glassSetPalette(int palette);
+int glassGetPalette();
+const char *glassPaletteName(int palette);
+int glassPaletteCount();
 const char *glassStyleName(int style);
 
 // Focus color: accent of the style, or the user selected focus color

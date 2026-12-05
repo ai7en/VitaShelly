@@ -59,6 +59,7 @@ static char *focus_color_options_texts[8];
 static char *font_size_options[3];
 
 static char *style_options[UI_STYLE_COUNT];
+static char *palette_options[16];
 static char *compression_options[3] = { "Fast (1)", "Normal (6)", "Maximum (9)" };
 
 static int language_changed = 0; // Flag to track language changes
@@ -77,6 +78,7 @@ static ConfigEntry settings_entries[] = {
   { "FONT_SIZE",          CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.font_size },
   { "ENABLE_TOUCH",       CONFIG_TYPE_BOOLEAN, (int *)&vitashell_config.enable_touch },
   { "UI_STYLE",           CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.ui_style },
+  { "ACCENT_PALETTE",     CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.accent_palette },
   { "COMPRESSION_LEVEL",  CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.compression_level },
 };
 
@@ -86,6 +88,8 @@ SettingsMenuOption main_settings[] = {
   { VITASHELL_SETTINGS_THEME,           SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     style_options, UI_STYLE_COUNT, &vitashell_config.ui_style },
 
+  { VITASHELL_SETTINGS_ACCENT_PALETTE,  SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
+    palette_options, 7, &vitashell_config.accent_palette },
   { VITASHELL_SETTINGS_COMPRESSION_LEVEL, SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     compression_options, 3, &vitashell_config.compression_level },
   { VITASHELL_SETTINGS_FONT_SIZE,       SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
@@ -144,6 +148,9 @@ void loadSettingsConfig() {
   vitashell_config.enable_touch = 1;
 
   readConfig("ux0:VitaShelly/settings.txt", settings_entries, sizeof(settings_entries) / sizeof(ConfigEntry));
+
+  if (vitashell_config.accent_palette < 0 || vitashell_config.accent_palette >= glassPaletteCount())
+    vitashell_config.accent_palette = 0;
 
   if (vitashell_config.compression_level < 0 || vitashell_config.compression_level > 2)
     vitashell_config.compression_level = 1;
@@ -341,6 +348,8 @@ void initSettingsMenu() {
   // UI styles
   for (i = 0; i < UI_STYLE_COUNT; i++)
     style_options[i] = (char *)glassStyleName(i);
+  for (i = 0; i < glassPaletteCount(); i++)
+    palette_options[i] = (char *)glassPaletteName(i);
 }
 
 int getCompressionLevel() {
@@ -388,6 +397,8 @@ void drawSettingsMenu() {
   // Apply the style selected in the menu right away
   if (glassGetStyle() != vitashell_config.ui_style)
     glassSetStyle(vitashell_config.ui_style);
+  if (glassGetPalette() != vitashell_config.accent_palette)
+    glassSetPalette(vitashell_config.accent_palette);
 
   if (settings_menu.status == SETTINGS_MENU_CLOSED)
     return;

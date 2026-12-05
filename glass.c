@@ -365,8 +365,58 @@ static void generateBackground(const GlassStyle *s) {
   }
 }
 
+// Accent palettes: folders/accent, archives, images (0 = style default)
+static const uint8_t glass_palettes[][3][3] = {
+  { { 56, 189, 248 }, { 45, 212, 191 }, { 167, 139, 250 } },  // Ice
+  { { 167, 139, 250 }, { 240, 171, 252 }, { 125, 211, 252 } }, // Violet
+  { { 52, 211, 153 }, { 94, 234, 212 }, { 196, 181, 253 } },  // Mint
+  { { 251, 113, 133 }, { 253, 164, 175 }, { 147, 197, 253 } }, // Rose
+  { { 96, 165, 250 }, { 251, 191, 36 }, { 244, 114, 182 } },  // Azure + gold
+  { { 226, 232, 240 }, { 148, 163, 184 }, { 203, 213, 225 } }, // Mono
+};
+#define N_GLASS_PALETTES ((int)(sizeof(glass_palettes) / sizeof(glass_palettes[0])))
+
+static const char *glass_palette_names[] = {
+  "Style default", "Ice", "Violet", "Mint", "Rose", "Azure + Gold", "Mono"
+};
+
+static int glass_palette = 0;
+
+static void applyColors(const GlassStyle *s);
+
+void glassSetPalette(int palette) {
+  if (palette < 0 || palette > N_GLASS_PALETTES)
+    palette = 0;
+  glass_palette = palette;
+  applyColors(&glass_styles[glass_style]);
+}
+
+int glassGetPalette() {
+  return glass_palette;
+}
+
+const char *glassPaletteName(int palette) {
+  if (palette < 0 || palette > N_GLASS_PALETTES)
+    palette = 0;
+  return glass_palette_names[palette];
+}
+
+int glassPaletteCount() {
+  return N_GLASS_PALETTES + 1;
+}
+
+// Palette color, darkened for light styles so it stays readable
+static uint32_t paletteColor(const GlassStyle *s, int slot, const uint8_t *fallback) {
+  if (glass_palette <= 0)
+    return makeColor(fallback, 255);
+  const uint8_t *c = glass_palettes[glass_palette - 1][slot];
+  if (s == &glass_styles[UI_STYLE_FROST])
+    return RGBA8(c[0] * 62 / 100, c[1] * 62 / 100, c[2] * 62 / 100, 255);
+  return makeColor(c, 255);
+}
+
 static void applyColors(const GlassStyle *s) {
-  uint32_t accent = makeColor(s->accent, 255);
+  uint32_t accent = paletteColor(s, 0, s->accent);
   uint32_t text = makeColor(s->text, 255);
   uint32_t text_dim = makeColor(s->text, s->text_dim_alpha);
 
@@ -378,8 +428,8 @@ static void applyColors(const GlassStyle *s) {
   GLASS_SHADOW_COLOR = RGBA8(0, 0, 0, s->shadow_alpha / 3);
   GLASS_DIM_COLOR = makeColor(s->dim, s->dim_alpha);
 
-  uint32_t image = makeColor(s->image, 255);
-  uint32_t archive = makeColor(s->archive, 255);
+  uint32_t image = paletteColor(s, 2, s->image);
+  uint32_t archive = paletteColor(s, 1, s->archive);
   uint32_t danger = makeColor(s->danger, 255);
   uint32_t highlight = makeColor(s->highlight, 255);
 
@@ -493,6 +543,7 @@ void glassInit(int style) {
   }
 
   glassSetStyle(style);
+  glassSetPalette(vitashell_config.accent_palette);
 }
 
 void glassFinish() {

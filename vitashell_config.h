@@ -43,6 +43,7 @@ typedef struct {
   int font_size; // New for font size setting
   int enable_touch; // New for touch input toggle
   int compression_level; // 0 = fast (1), 1 = normal (6), 2 = maximum (9)
+  int accent_palette; // 0 = style default, see glass.c
   int ui_style; // UI style: see enum UiStyles in glass.h
 } VitaShellConfig;
 
