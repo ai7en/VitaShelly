@@ -80,9 +80,18 @@ add_resources(vitashell_res
   ${CMAKE_CURRENT_BINARY_DIR}/modules/usbdevice/usbdevice.skprx
 )
 
+# Layout padding (see the build workflow): moves the end of the code segment so vita-elf-create has room
+set(LAYOUT_PAD 0 CACHE STRING "Bytes of padding in .rodata")
+set(layout_pad_src "")
+if(LAYOUT_PAD GREATER 0)
+  set(layout_pad_src "${CMAKE_CURRENT_BINARY_DIR}/layout_pad.c")
+  file(WRITE ${layout_pad_src} "const unsigned char layout_pad[${LAYOUT_PAD}] __attribute__((used)) = { 1 };\n")
+endif()
+
 # Main executable
 add_executable(VitaShell
   ${vitashell_res}
+  ${layout_pad_src}
   main.c
   pfs.c
   main_context.c
