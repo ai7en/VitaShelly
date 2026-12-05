@@ -33,10 +33,11 @@ jobs:
           # vita-elf-create needs ~5.5 KB of free room after the code segment; whether that is there depends on
           # how the segments happen to line up. If it is not, shift the layout with a bit of padding and retry.
           ok=0
-          for PAD in 0 512 1024 1536 2048 2560 3072 3584; do
+          for PAD in 0 4096; do
             cmake -DLAYOUT_PAD=$PAD .. > /dev/null
             if make 2> make-err.log; then ok=1; echo "Built with layout padding $PAD"; break; fi
             cat make-err.log | tail -5
+            arm-vita-eabi-readelf -lW VitaShell | head -20 || true
             grep -q "Cannot allocate" make-err.log || break
           done
           [ "$ok" = 1 ]
