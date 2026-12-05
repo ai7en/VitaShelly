@@ -168,6 +168,9 @@ add_executable(VitaShell
   libmad/timer.c
 )
 
+# Smaller code for the big, non-critical sources (also moves the segment layout that vita-elf-create needs room in)
+set_source_files_properties(sqlite3.c PROPERTIES COMPILE_FLAGS "-Os")
+
 # libchdr uses the system zlib and zstd
 set_property(TARGET VitaShell APPEND PROPERTY COMPILE_DEFINITIONS CHDR_SYSTEM_ZLIB CHDR_SYSTEM_ZSTD)
 
