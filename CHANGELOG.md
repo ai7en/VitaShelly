@@ -1,3 +1,7 @@
+# VitaShelly 2.29
+
+- "Create LiveArea bubble" for PSP/PS1 game folders in ux0:pspemu/PSP/GAME (needs NoPspEmuDrm). Takes PARAM.SFO/ICON0 from EBOOT.PBP if sce_sys is missing, then promotes the folder
+
 # VitaShelly 2.28
 
 - Pack to .7z: choose "Compress" and change the archive name extension from .zip to .7z (LZMA2, levels follow the compression setting, capped at 6 for RAM)

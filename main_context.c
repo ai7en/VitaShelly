@@ -31,6 +31,7 @@
 #include "usb.h"
 #include "pfs.h"
 #include "cso_process.h"
+#include "bubble.h"
 
 // External variables from main.c
 extern char last_installed_titleid[12];
@@ -155,6 +156,7 @@ enum MenuMoreEntrys {
   MENU_MORE_ENTRY_FROM_CSO,
   MENU_MORE_ENTRY_CHD_TO_BINCUE,
   MENU_MORE_ENTRY_PACK_CHD,
+  MENU_MORE_ENTRY_CREATE_BUBBLE,
 };
 
 MenuEntry menu_more_entries[] = {
@@ -169,6 +171,7 @@ MenuEntry menu_more_entries[] = {
   { FROM_CSO,         9, 0, CTX_INVISIBLE },
   { CHD_TO_BINCUE,   10, 0, CTX_INVISIBLE },
   { PACK_CHD,        11, 0, CTX_INVISIBLE },
+  { CREATE_BUBBLE,   12, 0, CTX_INVISIBLE },
 };
 
 #define N_MENU_MORE_ENTRIES (sizeof(menu_more_entries) / sizeof(MenuEntry))
@@ -663,6 +666,12 @@ void setContextMenuMoreVisibilities() {
     menu_more_entries[MENU_MORE_ENTRY_TO_CSO].visibility = (is_file && ext && strcasecmp(ext, ".iso") == 0) ? CTX_VISIBLE : CTX_INVISIBLE;
     menu_more_entries[MENU_MORE_ENTRY_FROM_CSO].visibility = (is_file && ext && strcasecmp(ext, ".cso") == 0) ? CTX_VISIBLE : CTX_INVISIBLE;
     menu_more_entries[MENU_MORE_ENTRY_PACK_CHD].visibility = (is_file && ext && (strcasecmp(ext, ".cue") == 0 || strcasecmp(ext, ".iso") == 0)) ? CTX_VISIBLE : CTX_INVISIBLE;
+    {
+      char gp[MAX_PATH_LENGTH];
+      snprintf(gp, sizeof(gp), "%s%s/EBOOT.PBP", file_list.path, file_entry->name);
+      int in_game = file_entry->is_folder && !isInArchive() && strstr(file_list.path, "pspemu/PSP/GAME") != NULL;
+      menu_more_entries[MENU_MORE_ENTRY_CREATE_BUBBLE].visibility = (in_game && checkFileExist(gp)) ? CTX_VISIBLE : CTX_INVISIBLE;
+    }
     menu_more_entries[MENU_MORE_ENTRY_CHD_TO_BINCUE].visibility = (is_file && ext && strcasecmp(ext, ".chd") == 0) ? CTX_VISIBLE : CTX_INVISIBLE;
   }
 
@@ -1281,6 +1290,24 @@ static int contextMenuMoreEnterCallback(int sel, void *context) {
         setDialogStep(DIALOG_STEP_COMPRESS_NAME);
       }
 
+      break;
+    }
+
+    case MENU_MORE_ENTRY_CREATE_BUBBLE:
+    {
+      FileListEntry *file_entry = fileListGetNthEntry(&file_list, base_pos + rel_pos);
+      if (file_entry) {
+        char dir[MAX_PATH_LENGTH];
+        snprintf(dir, sizeof(dir), "%s%s", file_list.path, file_entry->name);
+        removeEndSlash(dir);
+        int res = createPspBubble(dir);
+        if (res < 0) {
+          errorDialog(res);
+        } else {
+          initMessageDialog(SCE_MSG_DIALOG_BUTTON_TYPE_OK, language_container[BUBBLE_CREATED]);
+          setDialogStep(DIALOG_STEP_ERROR);
+        }
+      }
       break;
     }
 
