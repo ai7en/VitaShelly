@@ -27,6 +27,7 @@ typedef struct {
   char *path;
 } CompressArguments;
 
+int sevenZipFinish(void);
 int compress_thread(SceSize args_size, CompressArguments *args);
 
 #endif

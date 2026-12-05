@@ -1,3 +1,7 @@
+# VitaShelly 2.28
+
+- Pack to .7z: choose "Compress" and change the archive name extension from .zip to .7z (LZMA2, levels follow the compression setting, capped at 6 for RAM)
+
 # VitaShelly 2.27
 
 - Opening a huge solid RAR no longer freezes the app: listing gives up after 20 seconds with an error instead

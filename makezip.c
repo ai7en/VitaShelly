@@ -24,6 +24,10 @@
 
 #include "minizip/zip.h"
 
+#include <archive.h>
+#include <archive_entry.h>
+#include <strings.h>
+
 static void convertToZipTime(SceDateTime *time, tm_zip *tmzip) {
   SceDateTime time_local;
   convertUtcToLocalTime(&time_local, time);
@@ -225,7 +229,185 @@ static int zipAddPath(zipFile zf, const char *path, int filename_start, int leve
   return 1;
 }
 
+/* ---- 7z writing through libarchive ---- */
+
+static struct archive *sz_archive = NULL;
+static SceUID sz_fd = -1;
+
+static int sz_open_cb(struct archive *a, void *d) { return ARCHIVE_OK; }
+
+static ssize_t sz_write_cb(struct archive *a, void *d, const void *buf, size_t len) {
+  const char *p = buf;
+  size_t done = 0;
+  while (done < len) {
+    int w = sceIoWrite(sz_fd, p + done, len - done);
+    if (w <= 0)
+      return -1;
+    done += w;
+  }
+  return done;
+}
+
+static int sz_close_cb(struct archive *a, void *d) {
+  if (sz_fd >= 0)
+    sceIoClose(sz_fd);
+  sz_fd = -1;
+  return ARCHIVE_OK;
+}
+
+static int sevenZipBegin(const char *file, int level) {
+  sceIoMkdir("ux0:data/VitaShelly_tmp", 0777);
+  setenv("TMPDIR", "ux0:data/VitaShelly_tmp", 1);
+
+  sz_fd = sceIoOpen(file, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777);
+  if (sz_fd < 0)
+    return sz_fd;
+
+  sz_archive = archive_write_new();
+  if (!sz_archive || archive_write_set_format_7zip(sz_archive) != ARCHIVE_OK) {
+    sz_close_cb(NULL, NULL);
+    return VITASHELL_ERROR_NO_MEMORY;
+  }
+
+  if (level <= 0) {
+    archive_write_set_options(sz_archive, "7zip:compression=copy");
+  } else {
+    char opt[64];
+    if (level > 6)
+      level = 6; // LZMA presets above 6 need too much RAM on Vita
+    snprintf(opt, sizeof(opt), "7zip:compression=lzma2,7zip:compression-level=%d", level);
+    if (archive_write_set_options(sz_archive, opt) != ARCHIVE_OK) {
+      snprintf(opt, sizeof(opt), "7zip:compression=deflate,7zip:compression-level=%d", level);
+      archive_write_set_options(sz_archive, opt);
+    }
+  }
+
+  if (archive_write_open(sz_archive, NULL, sz_open_cb, sz_write_cb, sz_close_cb) != ARCHIVE_OK) {
+    archive_write_free(sz_archive);
+    sz_archive = NULL;
+    sz_close_cb(NULL, NULL);
+    return VITASHELL_ERROR_NO_MEMORY;
+  }
+
+  return 1;
+}
+
+int sevenZipFinish(void) {
+  int ret = 1;
+  if (sz_archive) {
+    if (archive_write_close(sz_archive) != ARCHIVE_OK)
+      ret = -1;
+    archive_write_free(sz_archive);
+    sz_archive = NULL;
+  }
+  sz_close_cb(NULL, NULL);
+  return ret;
+}
+
+static int sevenZipAddPath(const char *path, int filename_start, FileProcessParam *param) {
+  SceIoStat stat;
+  memset(&stat, 0, sizeof(stat));
+  int res = sceIoGetstat(path, &stat);
+  if (res < 0)
+    return res;
+
+  int is_dir = SCE_S_ISDIR(stat.st_mode);
+
+  struct archive_entry *e = archive_entry_new();
+  char name[MAX_PATH_LENGTH];
+  strcpy(name, path + filename_start);
+  if (is_dir)
+    removeEndSlash(name);
+  archive_entry_set_pathname(e, name);
+
+  SceDateTime lt;
+  convertUtcToLocalTime(&lt, &stat.st_mtime);
+  struct tm tmv;
+  memset(&tmv, 0, sizeof(tmv));
+  tmv.tm_year = lt.year - 1900; tmv.tm_mon = lt.month - 1; tmv.tm_mday = lt.day;
+  tmv.tm_hour = lt.hour; tmv.tm_min = lt.minute; tmv.tm_sec = lt.second;
+  archive_entry_set_mtime(e, mktime(&tmv), 0);
+
+  archive_entry_set_perm(e, is_dir ? 0755 : 0644);
+  archive_entry_set_filetype(e, is_dir ? AE_IFDIR : AE_IFREG);
+  if (!is_dir)
+    archive_entry_set_size(e, stat.st_size);
+
+  if (archive_write_header(sz_archive, e) != ARCHIVE_OK) {
+    archive_entry_free(e);
+    return -1;
+  }
+  archive_entry_free(e);
+
+  if (is_dir) {
+    if (param) {
+      if (param->value) (*param->value)++;
+      if (param->SetProgress) param->SetProgress(param->value ? *param->value : 0, param->max);
+      if (param->cancelHandler && param->cancelHandler()) return 0;
+    }
+
+    SceUID dfd = sceIoDopen(path);
+    if (dfd < 0)
+      return dfd;
+
+    int r;
+    do {
+      SceIoDirent dir;
+      memset(&dir, 0, sizeof(dir));
+      r = sceIoDread(dfd, &dir);
+      if (r > 0) {
+        char *np = malloc(strlen(path) + strlen(dir.d_name) + 2);
+        snprintf(np, MAX_PATH_LENGTH, "%s%s%s", path, hasEndSlash(path) ? "" : "/", dir.d_name);
+        int ret = sevenZipAddPath(np, filename_start, param);
+        free(np);
+        if (ret <= 0 && ret != 0x80010001) {
+          sceIoDclose(dfd);
+          return ret;
+        }
+      }
+    } while (r > 0);
+    sceIoDclose(dfd);
+    return 1;
+  }
+
+  SceUID fd = sceIoOpen(path, SCE_O_RDONLY, 0);
+  if (fd < 0)
+    return fd;
+
+  void *buf = memalign(4096, TRANSFER_SIZE);
+  int ret = 1;
+  while (1) {
+    int rd = sceIoRead(fd, buf, TRANSFER_SIZE);
+    if (rd < 0) { ret = rd; break; }
+    if (rd == 0) break;
+    if (archive_write_data(sz_archive, buf, rd) < 0) { ret = -1; break; }
+    if (param) {
+      if (param->value) (*param->value) += rd;
+      if (param->SetProgress) param->SetProgress(param->value ? *param->value : 0, param->max);
+      if (param->cancelHandler && param->cancelHandler()) { ret = 0; break; }
+    }
+  }
+  free(buf);
+  sceIoClose(fd);
+  return ret;
+}
+
+static int hasSevenZipExt(const char *f) {
+  const char *d = strrchr(f, '.');
+  return d && strcasecmp(d, ".7z") == 0;
+}
+
 int makeZip(const char *zip_file, const char *src_path, int filename_start, int level, int append, FileProcessParam *param) {
+  if (hasSevenZipExt(zip_file)) {
+    // 7z cannot be appended to: all marked items share one open writer
+    if (append == APPEND_STATUS_CREATE || !sz_archive) {
+      int r = sevenZipBegin(zip_file, level);
+      if (r <= 0)
+        return r;
+    }
+    return sevenZipAddPath(src_path, filename_start, param);
+  }
+
   zipFile zf = zipOpen64(zip_file, append);
   if (zf == NULL)
     return VITASHELL_ERROR_NO_MEMORY;
@@ -302,6 +484,7 @@ int compress_thread(SceSize args_size, CompressArguments *args) {
 
     int res = makeZip(args->path, path, strlen(args->file_list->path), args->level, i == 0 ? APPEND_STATUS_CREATE : APPEND_STATUS_ADDINZIP, &param);
     if (res <= 0) {
+      sevenZipFinish();
       closeWaitDialog();
       setDialogStep(DIALOG_STEP_CANCELED);
       errorDialog(res);
@@ -309,6 +492,13 @@ int compress_thread(SceSize args_size, CompressArguments *args) {
     }
 
     mark_entry = mark_entry->next;
+  }
+
+  if (sevenZipFinish() < 0) {
+    closeWaitDialog();
+    setDialogStep(DIALOG_STEP_CANCELED);
+    errorDialog(-1);
+    goto EXIT;
   }
 
   // Set progress to 100%
