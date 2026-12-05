@@ -192,7 +192,9 @@ static void drawStorageFooter(const char *path) {
   float used = (float)(max_size - free_size) / (float)max_size;
 
   drawRoundedRect(bar_x, bar_y, bar_width, 8.0f, 4.0f, PROGRESS_BAR_BG_COLOR);
-  drawRoundedRect(bar_x, bar_y, MAX(8.0f, bar_width * used), 8.0f, 4.0f, getFreeSpaceColor(free_size, max_size));
+  // Accent color of the active palette; red when less than 5% is free
+  uint32_t bar_color = ((float)free_size / (float)max_size < 0.05f) ? RGBA8(251, 113, 133, 255) : ACCENT_COLOR;
+  drawRoundedRect(bar_x, bar_y, MAX(8.0f, bar_width * used), 8.0f, 4.0f, bar_color);
 }
 
 // Glass panels behind the file list and the footer (with storage information)

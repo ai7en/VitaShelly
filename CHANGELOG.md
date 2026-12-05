@@ -1,3 +1,7 @@
+# VitaShelly 2.24
+
+- Free space bar follows the accent palette (turns red below 5% free)
+
 # VitaShelly 2.23
 
 - Settings: accent palette (folders, archives, images, focus) with 6 palettes: Ice, Violet, Mint, Rose, Azure + Gold, Mono
