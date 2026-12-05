@@ -1,3 +1,7 @@
+# VitaShelly 2.27
+
+- Opening a huge solid RAR no longer freezes the app: listing gives up after 20 seconds with an error instead
+
 # VitaShelly 2.26
 
 - Installing a VitaShelly .vpk from the file browser now goes through the updater app (fixes error 0x80101114)
