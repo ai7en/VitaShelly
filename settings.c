@@ -59,6 +59,7 @@ static char *focus_color_options_texts[8];
 static char *font_size_options[3];
 
 static char *style_options[UI_STYLE_COUNT];
+static char *compression_options[3] = { "Fast (1)", "Normal (6)", "Maximum (9)" };
 
 static int language_changed = 0; // Flag to track language changes
 static char *language_options[19]; // Complete language options array
@@ -76,6 +77,7 @@ static ConfigEntry settings_entries[] = {
   { "FONT_SIZE",          CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.font_size },
   { "ENABLE_TOUCH",       CONFIG_TYPE_BOOLEAN, (int *)&vitashell_config.enable_touch },
   { "UI_STYLE",           CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.ui_style },
+  { "COMPRESSION_LEVEL",  CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.compression_level },
 };
 
 SettingsMenuOption main_settings[] = {
@@ -84,6 +86,8 @@ SettingsMenuOption main_settings[] = {
   { VITASHELL_SETTINGS_THEME,           SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     style_options, UI_STYLE_COUNT, &vitashell_config.ui_style },
 
+  { VITASHELL_SETTINGS_COMPRESSION_LEVEL, SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
+    compression_options, 3, &vitashell_config.compression_level },
   { VITASHELL_SETTINGS_FONT_SIZE,       SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     font_size_options, 3, &vitashell_config.font_size },
   { VITASHELL_SETTINGS_USBDEVICE,       SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
@@ -133,12 +137,16 @@ void loadSettingsConfig() {
 
   // Disable automatic updates by default (disable_autoupdate = 1)
   vitashell_config.disable_autoupdate = 1;
+  vitashell_config.compression_level = 1;
   // Set default font size to Normal (1)
   vitashell_config.font_size = 1;
   // Enable touch by default (enable_touch = 1)
   vitashell_config.enable_touch = 1;
 
   readConfig("ux0:VitaShelly/settings.txt", settings_entries, sizeof(settings_entries) / sizeof(ConfigEntry));
+
+  if (vitashell_config.compression_level < 0 || vitashell_config.compression_level > 2)
+    vitashell_config.compression_level = 1;
 
   if (vitashell_config.ui_style < 0 || vitashell_config.ui_style >= UI_STYLE_COUNT)
     vitashell_config.ui_style = UI_STYLE_AURORA;
@@ -333,6 +341,12 @@ void initSettingsMenu() {
   // UI styles
   for (i = 0; i < UI_STYLE_COUNT; i++)
     style_options[i] = (char *)glassStyleName(i);
+}
+
+int getCompressionLevel() {
+  static const int levels[3] = { 1, 6, 9 };
+  int sel = vitashell_config.compression_level;
+  return levels[(sel < 0 || sel > 2) ? 1 : sel];
 }
 
 void openSettingsMenu() {

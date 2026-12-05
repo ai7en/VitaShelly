@@ -12,6 +12,7 @@
 #include "chd_write.h"
 #include "file.h"
 #include "utils.h"
+#include "settings.h"
 
 static int csoProgress(uint64_t done, uint64_t total, void *user) {
   SetProgress(done, total);
@@ -48,7 +49,7 @@ int cso_thread(SceSize args_size, CsoArguments *args) {
 
     thid = createStartUpdateThread((uint64_t)raw, 1);
 
-    int pres = chdWrite(args->src, args->dst, 6, csoProgress, NULL);
+    int pres = chdWrite(args->src, args->dst, getCompressionLevel(), csoProgress, NULL);
     if (pres <= 0) {
       closeWaitDialog();
       setDialogStep(DIALOG_STEP_CANCELED);
@@ -132,7 +133,7 @@ int cso_thread(SceSize args_size, CsoArguments *args) {
   if (args->decompress)
     res = csoDecompress(args->src, args->dst, csoProgress, NULL);
   else
-    res = csoCompress(args->src, args->dst, 6, csoProgress, NULL);
+    res = csoCompress(args->src, args->dst, getCompressionLevel(), csoProgress, NULL);
 
   if (res <= 0) {
     closeWaitDialog();

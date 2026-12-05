@@ -1,3 +1,7 @@
+# VitaShelly 2.22
+
+- Settings: compression level for CSO/CHD (Fast / Normal / Maximum)
+
 # VitaShelly 2.21
 
 - Compress to CHD: More -> "Compress to CHD" on .cue (with its .bin files) and .iso files (CHD v5, zlib)

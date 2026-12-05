@@ -73,6 +73,7 @@ void saveSettingsConfig();
 
 void initSettingsMenu();
 void openSettingsMenu();
+int getCompressionLevel();
 void closeSettingsMenu();
 int getSettingsMenuStatus();
 void drawSettingsMenu();
