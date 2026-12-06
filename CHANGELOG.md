@@ -1,3 +1,7 @@
+# VitaShelly 2.39
+
+- Info cards on the right: game folders (also PSP/PS1 folders with EBOOT.PBP), VPK and PBP packages (title, ID, version, type, file count), .sfo files, ZIP archives (file count, unpacked size, top-level names) and text files (first lines)
+
 # VitaShelly 2.38
 
 - Image preview window is translucent glass again (the opaque backing from 2.37 is reverted)
