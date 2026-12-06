@@ -32,8 +32,13 @@ jobs:
           cd modules/kernel && make && cd ../patch && make && cd ../usbdevice && make && cd ../user && make && cd ../..
           # vita-elf-create needs ~5.5 KB of free room after the code segment; whether that is there depends on
           # how the segments happen to line up. If it is not, shift the layout with a bit of padding and retry.
-          cmake .. > /dev/null
-          make 2> make-err.log || { tail -5 make-err.log; arm-vita-eabi-readelf -lW VitaShell | head -20; exit 1; }
+          ok=0
+          for pad in 0 512 1024 1536 2048 3072 4096 6144 8192 12288; do
+            cmake .. -DLAYOUT_PAD=$pad > /dev/null
+            if make 2> make-err.log; then ok=1; echo "built with LAYOUT_PAD=$pad"; break; fi
+            echo "LAYOUT_PAD=$pad failed:"; tail -3 make-err.log
+          done
+          [ "$ok" = 1 ] || { arm-vita-eabi-readelf -lW VitaShell | head -20; exit 1; }
 
       - name: Name the package after its version
         id: ver
