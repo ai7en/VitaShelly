@@ -1,3 +1,8 @@
+# VitaShelly 2.33
+
+- Image preview window on the right for JPEG/PNG/BMP: scaled picture, resolution, size, date. Large JPEGs are decoded scaled down. D-pad Right hides/shows it
+- Fix: results and errors of background jobs were only picked up while a dialog was open
+
 # VitaShelly 2.32
 
 - Log file ux0:VitaShelly/log.txt (rotated at 200 KB): errors, queue jobs, update check details, self-install steps

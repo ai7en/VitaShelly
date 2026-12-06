@@ -346,23 +346,6 @@ void initUsb() {
 int dialogSteps() {
   int refresh = REFRESH_MODE_NONE;
 
-  // Results of background jobs (conversion, extraction)
-  if (getDialogStep() == DIALOG_STEP_NONE) {
-    char qname[MAX_NAME_LENGTH];
-    int qerror = 0;
-    if (queuePoll(qname, sizeof(qname), &qerror)) {
-      if (qerror < 0) {
-        errorDialog(qerror);
-      } else if (qname[0]) {
-        setFocusName(qname);
-        refresh = REFRESH_MODE_SETFOCUS;
-      }
-    }
-  }
-
-  // Cancel the whole queue: L + R + SELECT
-  if (current_pad[PAD_LTRIGGER] && current_pad[PAD_RTRIGGER] && pressed_pad[PAD_SELECT])
-    queueCancelAll();
 
   int msg_result = updateMessageDialog();
   int netcheck_result = updateNetCheckDialog();

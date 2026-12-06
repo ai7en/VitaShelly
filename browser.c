@@ -804,6 +804,10 @@ static int fileBrowserMenuCtrl() {
   if (current_pad[PAD_LEFT])
     return shortCuts();
 
+  // Hide / show the image preview window
+  if (pressed_pad[PAD_RIGHT])
+    togglePreviewHidden();
+
   // Settings menu
   if (pressed_pad[PAD_START]) {
     openSettingsMenu();
@@ -1141,6 +1145,24 @@ int browserMain() {
 
     int refresh = REFRESH_MODE_NONE;
 
+    // Background queue: cancel all with L + R + SELECT, collect results when no dialog is open
+    if (current_pad[PAD_LTRIGGER] && current_pad[PAD_RTRIGGER] && pressed_pad[PAD_SELECT])
+      queueCancelAll();
+
+    int queue_refresh = REFRESH_MODE_NONE;
+    if (getDialogStep() == DIALOG_STEP_NONE) {
+      char qname[MAX_NAME_LENGTH];
+      int qerror = 0;
+      if (queuePoll(qname, sizeof(qname), &qerror)) {
+        if (qerror < 0) {
+          errorDialog(qerror);
+        } else if (qname[0]) {
+          setFocusName(qname);
+          queue_refresh = REFRESH_MODE_SETFOCUS;
+        }
+      }
+    }
+
     // Control
     if (getDialogStep() != DIALOG_STEP_NONE) {
       refresh = dialogSteps();
@@ -1157,6 +1179,9 @@ int browserMain() {
     } else {
       refresh = fileBrowserMenuCtrl();
     }
+
+    if (refresh == REFRESH_MODE_NONE)
+      refresh = queue_refresh;
 
     // Receive system event
     SceAppMgrSystemEvent event;

@@ -13,6 +13,9 @@
 #include "vitashell_config.h"
 #include "preview.h"
 
+#include <setjmp.h>
+#include <stdio.h>
+#include <jpeglib.h>
 #include <archive.h>
 #include <archive_entry.h>
 #include <vita2d.h>
@@ -78,9 +81,228 @@ static void loadPreview(const char *path, int is_folder) {
   free(data);
 }
 
+/* ---------------- image preview window ---------------- */
+
+#define IMG_BOX_W 282
+#define IMG_BOX_H 170
+#define IMG_MAX_JPEG (16 * 1024 * 1024)
+#define IMG_MAX_PNG (8 * 1024 * 1024)
+#define IMG_MAX_BMP (4 * 1024 * 1024)
+#define IMG_MAX_PIXELS (4 * 1000 * 1000)
+
+static int preview_hidden = 0;
+static char img_key[MAX_PATH_LENGTH];
+static uint64_t img_since = 0;
+static int img_loaded = 0;
+static vita2d_texture *img_tex = NULL;
+static int img_w = 0, img_h = 0;
+static const char *img_type = "";
+static char img_size[20], img_date[32], img_name[MAX_NAME_LENGTH];
+static int img_too_large = 0;
+
+void togglePreviewHidden(void) {
+  preview_hidden = !preview_hidden;
+}
+
+struct jerr {
+  struct jpeg_error_mgr pub;
+  jmp_buf jb;
+};
+
+static void jerrExit(j_common_ptr c) {
+  longjmp(((struct jerr *)c->err)->jb, 1);
+}
+
+// Decodes a JPEG already scaled down (1/1..1/8) so large photos never fill the RAM
+static vita2d_texture *decodeJpegScaled(const void *data, size_t size, int *w, int *h) {
+  struct jpeg_decompress_struct cinfo;
+  struct jerr jerr;
+  vita2d_texture *tex = NULL;
+  uint8_t *row = NULL;
+
+  cinfo.err = jpeg_std_error(&jerr.pub);
+  jerr.pub.error_exit = jerrExit;
+  if (setjmp(jerr.jb)) {
+    jpeg_destroy_decompress(&cinfo);
+    free(row);
+    if (tex)
+      vita2d_free_texture(tex);
+    return NULL;
+  }
+
+  jpeg_create_decompress(&cinfo);
+  jpeg_mem_src(&cinfo, (const unsigned char *)data, size);
+  jpeg_read_header(&cinfo, TRUE);
+
+  *w = cinfo.image_width;
+  *h = cinfo.image_height;
+
+  int denom = 1;
+  while (denom < 8 && ((int)cinfo.image_width / denom > IMG_BOX_W * 2 || (int)cinfo.image_height / denom > IMG_BOX_H * 2))
+    denom *= 2;
+  cinfo.scale_num = 1;
+  cinfo.scale_denom = denom;
+  cinfo.out_color_space = JCS_EXT_RGBA;
+
+  jpeg_start_decompress(&cinfo);
+
+  tex = vita2d_create_empty_texture(cinfo.output_width, cinfo.output_height);
+  if (!tex)
+    longjmp(jerr.jb, 1);
+
+  uint8_t *dst = vita2d_texture_get_datap(tex);
+  int stride = vita2d_texture_get_stride(tex);
+  row = malloc(cinfo.output_width * 4);
+  if (!row)
+    longjmp(jerr.jb, 1);
+
+  while (cinfo.output_scanline < cinfo.output_height) {
+    uint8_t *p = row;
+    jpeg_read_scanlines(&cinfo, &p, 1);
+    memcpy(dst + (cinfo.output_scanline - 1) * stride, row, cinfo.output_width * 4);
+  }
+
+  jpeg_finish_decompress(&cinfo);
+  jpeg_destroy_decompress(&cinfo);
+  free(row);
+  return tex;
+}
+
+static int imageTypeOf(const char *name) {
+  const char *e = strrchr(name, '.');
+  if (!e) return 0;
+  if (!strcasecmp(e, ".jpg") || !strcasecmp(e, ".jpeg")) return 1;
+  if (!strcasecmp(e, ".png")) return 2;
+  if (!strcasecmp(e, ".bmp")) return 3;
+  return 0;
+}
+
+static void freeImage(void) {
+  if (img_tex) {
+    vita2d_free_texture(img_tex);
+    img_tex = NULL;
+  }
+  img_w = img_h = 0;
+  img_too_large = 0;
+}
+
+static void loadImage(const char *path, int type) {
+  SceIoStat st;
+  memset(&st, 0, sizeof(st));
+  if (sceIoGetstat(path, &st) < 0)
+    return;
+
+  getSizeString(img_size, st.st_size);
+  SceDateTime lt;
+  convertUtcToLocalTime(&lt, &st.st_mtime);
+  snprintf(img_date, sizeof(img_date), "%02d/%02d/%04d %02d:%02d", lt.day, lt.month, lt.year, lt.hour, lt.minute);
+
+  if (type == 1) {
+    img_type = "JPEG";
+    if (st.st_size > IMG_MAX_JPEG) {
+      img_too_large = 1;
+      return;
+    }
+    void *data = NULL;
+    int n = allocateReadFile(path, &data);
+    if (n > 0 && data)
+      img_tex = decodeJpegScaled(data, n, &img_w, &img_h);
+    free(data);
+  } else if (type == 2) {
+    img_type = "PNG";
+    uint8_t hdr[24];
+    if (ReadFile(path, hdr, sizeof(hdr)) == (int)sizeof(hdr) && !memcmp(hdr + 1, "PNG", 3)) {
+      img_w = (hdr[16] << 24) | (hdr[17] << 16) | (hdr[18] << 8) | hdr[19];
+      img_h = (hdr[20] << 24) | (hdr[21] << 16) | (hdr[22] << 8) | hdr[23];
+    }
+    if (st.st_size > IMG_MAX_PNG || (long long)img_w * img_h > IMG_MAX_PIXELS) {
+      img_too_large = 1;
+      return;
+    }
+    img_tex = vita2d_load_PNG_file(path);
+  } else if (type == 3) {
+    img_type = "BMP";
+    if (st.st_size > IMG_MAX_BMP) {
+      img_too_large = 1;
+      return;
+    }
+    img_tex = vita2d_load_BMP_file(path);
+    if (img_tex) {
+      img_w = vita2d_texture_get_width(img_tex);
+      img_h = vita2d_texture_get_height(img_tex);
+    }
+  }
+}
+
+static void drawImageWindow(void) {
+  FileListEntry *e = fileListGetNthEntry(&file_list, base_pos + rel_pos);
+  int type = (e && !e->is_folder) ? imageTypeOf(e->name) : 0;
+
+  if (preview_hidden || !type || strcmp(e->name, DIR_UP) == 0) {
+    img_key[0] = '\0';
+    freeImage();
+    return;
+  }
+
+  char key[MAX_PATH_LENGTH];
+  snprintf(key, sizeof(key), "%s%s", file_list.path, e->name);
+
+  uint64_t now = sceKernelGetProcessTimeWide();
+  if (strcmp(key, img_key) != 0) {
+    strcpy(img_key, key);
+    img_since = now;
+    img_loaded = 0;
+    freeImage();
+    return;
+  }
+
+  if (!img_loaded && now - img_since >= PREVIEW_DELAY_US) {
+    img_loaded = 1;
+    snprintf(img_name, sizeof(img_name), "%s", e->name);
+    loadImage(key, type);
+  }
+
+  if (!img_loaded)
+    return; // still waiting for the cursor to rest
+
+  const float x = 628.0f, y = 92.0f, w = 306.0f, h = 290.0f;
+  drawGlassModalPanel(x, y, w, h, 22.0f);
+
+  // Image box
+  drawRoundedRect(x + 12.0f, y + 12.0f, IMG_BOX_W, IMG_BOX_H, 12.0f, RGBA8(0, 0, 0, 90));
+  if (img_tex) {
+    float tw = vita2d_texture_get_width(img_tex), th = vita2d_texture_get_height(img_tex);
+    float sc = MIN(IMG_BOX_W / tw, IMG_BOX_H / th);
+    float dx = x + 12.0f + (IMG_BOX_W - tw * sc) / 2.0f;
+    float dy = y + 12.0f + (IMG_BOX_H - th * sc) / 2.0f;
+    vita2d_draw_texture_scale(img_tex, dx, dy, sc, sc);
+  } else {
+    const char *msg = img_too_large ? "Too large to preview" : "Cannot decode";
+    pgf_draw_text(x + 12.0f + (IMG_BOX_W - pgf_text_width(msg)) / 2.0f, y + 12.0f + IMG_BOX_H / 2.0f - 10.0f, GLASS_TEXT_DIM_COLOR, msg);
+  }
+
+  vita2d_set_clip_rectangle(x + 14.0f, y + 190.0f, x + w - 14.0f, y + 214.0f);
+  pgf_draw_text(x + 16.0f, y + 190.0f, GLASS_TEXT_COLOR, img_name);
+  vita2d_disable_clipping();
+
+  char line[96];
+  if (img_w > 0 && img_h > 0)
+    snprintf(line, sizeof(line), "%d x %d  -  %s", img_w, img_h, img_type);
+  else
+    snprintf(line, sizeof(line), "%s", img_type);
+  pgf_draw_text(x + 16.0f, y + 218.0f, GLASS_TEXT_DIM_COLOR, line);
+
+  snprintf(line, sizeof(line), "%s  -  %s", img_size, img_date);
+  pgf_draw_text(x + 16.0f, y + 240.0f, GLASS_TEXT_DIM_COLOR, line);
+
+  pgf_draw_text(x + 16.0f, y + 264.0f, GLASS_TEXT_DIM_COLOR, "Right: hide");
+}
+
 void drawCoverPreview(void) {
   if (!vitashell_config.show_preview || getDialogStep() != DIALOG_STEP_NONE || isInArchive())
     return;
+
+  drawImageWindow(); // images and cover cards never share a selection
 
   FileListEntry *e = fileListGetNthEntry(&file_list, base_pos + rel_pos);
   const char *ext = e ? strrchr(e->name, '.') : NULL;
