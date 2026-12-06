@@ -184,8 +184,8 @@ static void loadPreview(const char *path, int is_folder) {
 
 /* ---------------- image preview window ---------------- */
 
-#define IMG_BOX_W 282
-#define IMG_BOX_H 170
+#define IMG_BOX_W 396
+#define IMG_BOX_H 240
 #define IMG_MAX_JPEG (16 * 1024 * 1024)
 #define IMG_MAX_PNG (8 * 1024 * 1024)
 #define IMG_MAX_BMP (4 * 1024 * 1024)
@@ -371,7 +371,7 @@ static void drawImageWindow(void) {
   if (!img_loaded)
     return; // still waiting for the cursor to rest
 
-  const float x = 628.0f, y = 92.0f, w = 306.0f, h = 290.0f;
+  const float x = 520.0f, y = 94.0f, w = 420.0f, h = 368.0f;
   drawGlassModalPanel(x, y, w, h, 22.0f);
 
   // Image box
@@ -387,8 +387,8 @@ static void drawImageWindow(void) {
     pgf_draw_text(x + 12.0f + (IMG_BOX_W - pgf_text_width(msg)) / 2.0f, y + 12.0f + IMG_BOX_H / 2.0f - 10.0f, GLASS_TEXT_DIM_COLOR, msg);
   }
 
-  vita2d_set_clip_rectangle(x + 14.0f, y + 190.0f, x + w - 14.0f, y + 214.0f);
-  pgf_draw_text(x + 16.0f, y + 190.0f, GLASS_TEXT_COLOR, img_name);
+  vita2d_set_clip_rectangle(x + 14.0f, y + 264.0f, x + w - 14.0f, y + 288.0f);
+  pgf_draw_text(x + 16.0f, y + 264.0f, GLASS_TEXT_COLOR, img_name);
   vita2d_disable_clipping();
 
   char line[96];
@@ -396,12 +396,12 @@ static void drawImageWindow(void) {
     snprintf(line, sizeof(line), "%d x %d  -  %s", img_w, img_h, img_type);
   else
     snprintf(line, sizeof(line), "%s", img_type);
-  pgf_draw_text(x + 16.0f, y + 218.0f, GLASS_TEXT_DIM_COLOR, line);
+  pgf_draw_text(x + 16.0f, y + 292.0f, GLASS_TEXT_DIM_COLOR, line);
 
   snprintf(line, sizeof(line), "%s  -  %s", img_size, img_date);
-  pgf_draw_text(x + 16.0f, y + 240.0f, GLASS_TEXT_DIM_COLOR, line);
+  pgf_draw_text(x + 16.0f, y + 316.0f, GLASS_TEXT_DIM_COLOR, line);
 
-  pgf_draw_text(x + 16.0f, y + 264.0f, GLASS_TEXT_DIM_COLOR, "Right: hide");
+  pgf_draw_text(x + 16.0f, y + 342.0f, GLASS_TEXT_DIM_COLOR, "Right: hide");
 }
 
 void drawCoverPreview(void) {

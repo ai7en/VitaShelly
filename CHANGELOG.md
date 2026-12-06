@@ -1,3 +1,7 @@
+# VitaShelly 2.36
+
+- Image preview window is about 1.4x larger (420x368, picture area 396x240)
+
 # VitaShelly 2.35
 
 - Preview: textures are released a few frames after their last use (the GPU could still be drawing them), stricter PNG size checks (<=4096x4096), image loads are logged to log.txt
