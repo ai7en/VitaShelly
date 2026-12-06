@@ -166,6 +166,7 @@ enum MenuMoreEntrys {
   MENU_MORE_ENTRY_EXTRACT_ALL,
   MENU_MORE_ENTRY_SPACE_USAGE,
   MENU_MORE_ENTRY_FIND_DUPLICATES,
+  MENU_MORE_ENTRY_SMART_COLLECTIONS,
 };
 
 MenuEntry menu_more_entries[] = {
@@ -184,6 +185,7 @@ MenuEntry menu_more_entries[] = {
   { EXTRACT_ALL,     13, 0, CTX_INVISIBLE },
   { SPACE_USAGE,     14, 0, CTX_INVISIBLE },
   { FIND_DUPLICATES, 15, 0, CTX_INVISIBLE },
+  { SMART_COLLECTIONS, 16, 0, CTX_INVISIBLE },
 };
 
 #define N_MENU_MORE_ENTRIES (sizeof(menu_more_entries) / sizeof(MenuEntry))
@@ -688,6 +690,7 @@ void setContextMenuMoreVisibilities() {
       int in_dir = !isInArchive() && strchr(file_list.path, ':') != NULL;
       menu_more_entries[MENU_MORE_ENTRY_SPACE_USAGE].visibility = in_dir ? CTX_VISIBLE : CTX_INVISIBLE;
       menu_more_entries[MENU_MORE_ENTRY_FIND_DUPLICATES].visibility = in_dir ? CTX_VISIBLE : CTX_INVISIBLE;
+      menu_more_entries[MENU_MORE_ENTRY_SMART_COLLECTIONS].visibility = !isInArchive() ? CTX_VISIBLE : CTX_INVISIBLE;
     }
     menu_more_entries[MENU_MORE_ENTRY_EXTRACT_ALL].visibility = (is_file && getFileType(file_entry->name) == FILE_TYPE_ARCHIVE) ? CTX_VISIBLE : CTX_INVISIBLE;
     menu_more_entries[MENU_MORE_ENTRY_CHD_TO_BINCUE].visibility = (is_file && ext && strcasecmp(ext, ".chd") == 0) ? CTX_VISIBLE : CTX_INVISIBLE;
@@ -1318,6 +1321,10 @@ static int contextMenuMoreEnterCallback(int sel, void *context) {
 
     case MENU_MORE_ENTRY_SPACE_USAGE:
       reportStartUsage(file_list.path);
+      break;
+
+    case MENU_MORE_ENTRY_SMART_COLLECTIONS:
+      reportStartCollections();
       break;
 
     case MENU_MORE_ENTRY_FIND_DUPLICATES:

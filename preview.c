@@ -15,6 +15,7 @@
 #include "preview.h"
 #include "logger.h"
 #include "sfo.h"
+#include "disc.h"
 
 #include <setjmp.h>
 #include <zlib.h>
@@ -399,6 +400,34 @@ static void cardZip(const char *path, int is_vpk) {
   free(outs[1]);
 }
 
+static void cardDisc(const char *path) {
+  DiscInfo di;
+  discInfo(path, &di);
+  if (di.format[0] == '\0')
+    return;
+
+  card.kind = CARD_GAME;
+  card.icon = pngFromBuffer(di.icon, di.icon_size);
+  free(di.icon);
+
+  if (!di.ok) {
+    snprintf(card.head, sizeof(card.head), "%s image", di.format);
+    cardAdd("No ISO9660 filesystem found");
+    cardAdd("(audio CD, unusual layout or damaged)");
+    return;
+  }
+
+  snprintf(card.head, sizeof(card.head), "%s", di.title[0] ? di.title : (di.label[0] ? di.label : "(no label)"));
+  cardAdd("%s  -  %s", di.platform, di.format);
+  if (di.id[0]) cardAdd("ID: %s", di.id);
+  if (di.region[0]) cardAdd("Region: %s", di.region);
+  if (di.version[0]) cardAdd("Version: %s", di.version);
+  if (di.firmware[0]) cardAdd("Needs PSP firmware %s", di.firmware);
+  if (di.label[0] && di.title[0]) cardAdd("Label: %s", di.label);
+  if (di.unpacked != di.size && di.unpacked > 0)
+    cardAdd("Ratio: %d%% of %s", (int)(di.size * 100 / di.unpacked), "original");
+}
+
 static void cardSfoFile(const char *path) {
   void *buf = NULL;
   SceIoStat st;
@@ -510,6 +539,9 @@ static void buildCard(const char *path, FileListEntry *e) {
     cardPbpFile(path);
   } else if (ext && !strcasecmp(ext, ".sfo")) {
     cardSfoFile(path);
+  } else if (ext && (!strcasecmp(ext, ".iso") || !strcasecmp(ext, ".cso") || !strcasecmp(ext, ".bin") ||
+                     !strcasecmp(ext, ".img"))) {
+    cardDisc(path);
   } else if (isTextExt(e->name)) {
     cardText(path);
   }
@@ -528,7 +560,8 @@ static int wantsCard(FileListEntry *e) {
   if (!ext)
     return 0;
   return !strcasecmp(ext, ".vpk") || !strcasecmp(ext, ".zip") || !strcasecmp(ext, ".pbp") ||
-         !strcasecmp(ext, ".sfo") || isTextExt(e->name);
+         !strcasecmp(ext, ".sfo") || !strcasecmp(ext, ".iso") || !strcasecmp(ext, ".cso") ||
+         !strcasecmp(ext, ".bin") || !strcasecmp(ext, ".img") || isTextExt(e->name);
 }
 
 static void clipText(float x, float y, float w, uint32_t color, const char *text) {

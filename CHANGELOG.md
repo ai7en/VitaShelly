@@ -1,3 +1,8 @@
+# VitaShelly 2.41
+
+- Info card for disc images (.iso, .cso, raw .bin/.img): volume label, platform (PSP/PS1), title, game ID, region, version, firmware, PSP icon; CSO shows the compression ratio
+- More > "Smart collections": Recent files, Large files, Images, Disc images and PBP, Packages and archives, Music and video, collected across ux0: (system folders skipped). Cross jumps to the folder with the file focused
+
 # VitaShelly 2.40
 
 - More > "Space usage of this folder": sizes of everything in the folder as sorted bars, Cross drills into a folder, Circle goes back

@@ -4,6 +4,7 @@
 // Full-panel result views: space usage by folder and duplicate finder.
 void reportStartUsage(const char *path);
 void reportStartDuplicates(const char *path);
+void reportStartCollections(void);
 
 int reportActive(void);
 void reportCtrl(void);

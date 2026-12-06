@@ -16,8 +16,9 @@
 #include "message_dialog.h"
 
 #include <vita2d.h>
+#include <strings.h>
 
-enum { MODE_NONE = 0, MODE_USAGE, MODE_DUPES };
+enum { MODE_NONE = 0, MODE_USAGE, MODE_DUPES, MODE_PICK, MODE_COLL };
 
 typedef struct { char name[128]; uint64_t size; int is_folder; } UsageRow;
 typedef struct { char *path; uint64_t size; } FileRec;
@@ -43,6 +44,17 @@ static uint64_t dup_reclaimable = 0;
 static int dup_groups = 0;
 
 static volatile int threads_running = 0;
+typedef struct { char *path; uint64_t size; uint64_t key; SceDateTime dt; } CollRow;
+static CollRow *crows = NULL;
+static int n_crows = 0;
+static int coll_kind = 0;
+
+static const char *coll_names[] = {
+  "Recent files (newest first)", "Large files (over 100 MB)", "Images", "Disc images and PBP",
+  "Packages and archives", "Music and video",
+};
+#define N_COLL 6
+
 static int cursor = 0, scroll = 0;
 
 #define ROWS_VISIBLE 15
@@ -62,6 +74,14 @@ static void freeResults(void) {
   }
   drows = NULL;
   n_drows = 0;
+  if (crows) {
+    int i;
+    for (i = 0; i < n_crows; i++)
+      free(crows[i].path);
+    free(crows);
+  }
+  crows = NULL;
+  n_crows = 0;
   cursor = scroll = 0;
 }
 
@@ -401,6 +421,142 @@ static int dupThread(SceSize args, void *argp) {
   return sceKernelExitDeleteThread(0);
 }
 
+/* smart collections */
+
+static int extIn(const char *name, const char *list) {
+  const char *e = strrchr(name, '.');
+  if (!e)
+    return 0;
+  e++;
+  size_t l = strlen(e);
+  const char *p = list;
+  while (*p) {
+    const char *q = strchr(p, ',');
+    size_t pl = q ? (size_t)(q - p) : strlen(p);
+    if (pl == l && strncasecmp(p, e, l) == 0)
+      return 1;
+    if (!q)
+      break;
+    p = q + 1;
+  }
+  return 0;
+}
+
+static int collMatch(int kind, const char *name, uint64_t size) {
+  switch (kind) {
+    case 0: return 1;
+    case 1: return size >= 100ull * 1024 * 1024;
+    case 2: return extIn(name, "jpg,jpeg,png,bmp,gif,webp");
+    case 3: return extIn(name, "iso,cso,chd,bin,cue,img,pbp");
+    case 4: return extIn(name, "vpk,zip,7z,rar,tar,gz,pkg");
+    case 5: return extIn(name, "mp3,ogg,flac,wav,aac,m4a,mp4,mkv,avi,webm");
+  }
+  return 0;
+}
+
+static uint64_t dtKey(const SceDateTime *t) {
+  return ((((((uint64_t)t->year * 13 + t->month) * 32 + t->day) * 24 + t->hour) * 60 + t->minute) * 60) + t->second;
+}
+
+static int collNewestFirst = 1;
+
+static int cmpColl(const void *a, const void *b) {
+  const CollRow *x = a, *y = b;
+  if (collNewestFirst)
+    return (x->key < y->key) - (x->key > y->key);
+  return (x->size < y->size) - (x->size > y->size);
+}
+
+#define COLL_CAP 30000
+static CollRow *coll_tmp = NULL;
+static int coll_tmp_n = 0;
+
+static void collWalk(const char *path, int kind, int my_gen, int level, int top) {
+  if (gen != my_gen || level > 24 || coll_tmp_n >= COLL_CAP)
+    return;
+
+  SceUID dfd = sceIoDopen(path);
+  if (dfd < 0)
+    return;
+
+  SceIoDirent *d = malloc(sizeof(SceIoDirent));
+  while (d && gen == my_gen && coll_tmp_n < COLL_CAP) {
+    memset(d, 0, sizeof(*d));
+    if (sceIoDread(dfd, d) <= 0)
+      break;
+
+    if (SCE_S_ISDIR(d->d_stat.st_mode)) {
+      // system folders hold thousands of files nobody browses
+      if (top && (!strcasecmp(d->d_name, "app") || !strcasecmp(d->d_name, "patch") ||
+                  !strcasecmp(d->d_name, "addcont") || !strcasecmp(d->d_name, "user") ||
+                  !strcasecmp(d->d_name, "appmeta") || !strcasecmp(d->d_name, "license") ||
+                  !strcasecmp(d->d_name, "theme") || !strcasecmp(d->d_name, "temp")))
+        continue;
+      char *sub = malloc(MAX_PATH_LENGTH);
+      if (sub) {
+        snprintf(sub, MAX_PATH_LENGTH, "%s%s%s", path, hasEndSlash(path) ? "" : "/", d->d_name);
+        collWalk(sub, kind, my_gen, level + 1, 0);
+        free(sub);
+      }
+    } else {
+      scan_files++;
+      if (collMatch(kind, d->d_name, d->d_stat.st_size)) {
+        CollRow *nr = realloc(coll_tmp, (coll_tmp_n + 1) * sizeof(CollRow));
+        if (!nr)
+          break;
+        coll_tmp = nr;
+        CollRow *r = &coll_tmp[coll_tmp_n++];
+        char *full = malloc(MAX_PATH_LENGTH);
+        snprintf(full, MAX_PATH_LENGTH, "%s%s%s", path, hasEndSlash(path) ? "" : "/", d->d_name);
+        r->path = full;
+        r->size = d->d_stat.st_size;
+        r->dt = d->d_stat.st_mtime;
+        r->key = dtKey(&r->dt);
+      }
+    }
+  }
+  free(d);
+  sceIoDclose(dfd);
+}
+
+static int collThread(SceSize args, void *argp) {
+  int my_gen = *(int *)argp;
+  __sync_fetch_and_add(&threads_running, 1);
+  int kind = coll_kind;
+
+  coll_tmp = NULL;
+  coll_tmp_n = 0;
+  collWalk("ux0:", kind, my_gen, 0, 1);
+
+  int i;
+  if (gen == my_gen) {
+    collNewestFirst = (kind != 1 && kind != 3 && kind != 4);
+    qsort(coll_tmp, coll_tmp_n, sizeof(CollRow), cmpColl);
+    int keep = coll_tmp_n > 500 ? 500 : coll_tmp_n;
+    for (i = keep; i < coll_tmp_n; i++)
+      free(coll_tmp[i].path);
+
+    freeResults();
+    crows = coll_tmp;
+    n_crows = keep;
+    coll_tmp = NULL;
+    __sync_synchronize();
+    scanning = 0;
+    vsLog("collection %d: %d files", kind, keep);
+  }
+
+  if (coll_tmp) {
+    for (i = 0; i < coll_tmp_n; i++)
+      free(coll_tmp[i].path);
+    free(coll_tmp);
+  }
+  coll_tmp = NULL;
+  coll_tmp_n = 0;
+
+  __sync_fetch_and_sub(&threads_running, 1);
+  return sceKernelExitDeleteThread(0);
+}
+
 /* ---------------- control ---------------- */
 
 static void startScan(int (*fn)(SceSize, void *)) {
@@ -429,6 +585,15 @@ void reportStartUsage(const char *path) {
   startScan(usageThread);
 }
 
+void reportStartCollections(void) {
+  gen++;
+  while (threads_running > 0)
+    sceKernelDelayThread(10 * 1000);
+  freeResults();
+  scanning = 0;
+  mode = MODE_PICK;
+}
+
 void reportStartDuplicates(const char *path) {
   mode = MODE_DUPES;
   snprintf(cur_path, sizeof(cur_path), "%s", path);
@@ -448,6 +613,10 @@ static void closeReport(void) {
 }
 
 static int rowCount(void) {
+  if (mode == MODE_PICK)
+    return N_COLL;
+  if (mode == MODE_COLL)
+    return n_crows;
   return mode == MODE_USAGE ? n_urows : n_drows;
 }
 
@@ -505,6 +674,12 @@ void reportCtrl(void) {
   if (pressed_pad[PAD_CANCEL]) {
     if (scanning) {
       closeReport();
+    } else if (mode == MODE_COLL) {
+      gen++;
+      while (threads_running > 0)
+        sceKernelDelayThread(10 * 1000);
+      freeResults();
+      mode = MODE_PICK;
     } else if (mode == MODE_USAGE && depth > 0) {
       snprintf(cur_path, sizeof(cur_path), "%s", stack[--depth]);
       startScan(usageThread);
@@ -526,7 +701,26 @@ void reportCtrl(void) {
   else if (hold_pad[PAD_RTRIGGER])
     moveCursor(ROWS_VISIBLE);
 
-  if (mode == MODE_USAGE) {
+  if (mode == MODE_PICK) {
+    if (pressed_pad[PAD_ENTER]) {
+      coll_kind = cursor;
+      mode = MODE_COLL;
+      startScan(collThread);
+    }
+  } else if (mode == MODE_COLL) {
+    if (pressed_pad[PAD_ENTER] && n_crows > 0) {
+      char dir[MAX_PATH_LENGTH], name[MAX_NAME_LENGTH];
+      snprintf(dir, sizeof(dir), "%s", crows[cursor].path);
+      char *slash = strrchr(dir, '/');
+      if (slash) {
+        snprintf(name, sizeof(name), "%s", slash + 1);
+        slash[1] = '\0';
+        closeReport();
+        if (jump_to_directory_track_current_path(dir) >= 0)
+          setFocusOnFilename(name);
+      }
+    }
+  } else if (mode == MODE_USAGE) {
     if (pressed_pad[PAD_ENTER] && n_urows > 0 && urows[cursor].is_folder && depth < 7) {
       snprintf(stack[depth++], MAX_PATH_LENGTH, "%s", cur_path);
       char next[MAX_PATH_LENGTH];
@@ -569,7 +763,11 @@ void drawReport(void) {
   drawGlassModalPanel(x, y, w, h, 20.0f);
 
   char title[160], sz[20];
-  if (mode == MODE_USAGE) {
+  if (mode == MODE_PICK) {
+    snprintf(title, sizeof(title), "Smart collections (ux0:)");
+  } else if (mode == MODE_COLL) {
+    snprintf(title, sizeof(title), "%s%s", coll_names[coll_kind], scanning ? "" : (n_crows >= 500 ? "   -   first 500" : ""));
+  } else if (mode == MODE_USAGE) {
     getSizeString(sz, usage_total);
     snprintf(title, sizeof(title), "Space usage: %s%s%s", cur_path, scanning ? "" : "   -   ", scanning ? "" : sz);
   } else {
@@ -594,7 +792,7 @@ void drawReport(void) {
 
   int n = rowCount();
   if (n == 0) {
-    const char *m = mode == MODE_USAGE ? "Empty folder" : "No duplicates found";
+    const char *m = mode == MODE_USAGE ? "Empty folder" : mode == MODE_COLL ? "Nothing found" : "No duplicates found";
     pgf_draw_text(x + (w - pgf_text_width(m)) / 2.0f, y + h / 2.0f - 12.0f, GLASS_TEXT_COLOR, m);
   }
 
@@ -608,7 +806,25 @@ void drawReport(void) {
     if (idx == cursor)
       drawRoundedRect(x + 10.0f, ry - 1.0f, w - 20.0f, 22.0f, 10.0f, FOCUS_COLOR);
 
-    if (mode == MODE_USAGE) {
+    if (mode == MODE_PICK) {
+      clipLeft(x + 24.0f, ry, w - 48.0f, GLASS_TEXT_COLOR, coll_names[idx]);
+    } else if (mode == MODE_COLL) {
+      CollRow *r = &crows[idx];
+      const char *base = strrchr(r->path, '/');
+      base = base ? base + 1 : r->path;
+      clipLeft(x + 24.0f, ry, 330.0f, GLASS_TEXT_COLOR, base);
+      char folder[MAX_PATH_LENGTH];
+      snprintf(folder, sizeof(folder), "%s", r->path);
+      char *sl = strrchr(folder, '/');
+      if (sl)
+        *sl = '\0';
+      clipLeft(x + 370.0f, ry, 290.0f, GLASS_TEXT_DIM_COLOR, folder);
+      getSizeString(sz, r->size);
+      pgf_draw_text(x + 790.0f - pgf_text_width(sz), ry, GLASS_TEXT_COLOR, sz);
+      char date[24];
+      snprintf(date, sizeof(date), "%02d/%02d/%04d", r->dt.day, r->dt.month, r->dt.year);
+      pgf_draw_text(x + w - 24.0f - pgf_text_width(date), ry, GLASS_TEXT_DIM_COLOR, date);
+    } else if (mode == MODE_USAGE) {
       UsageRow *r = &urows[idx];
       uint32_t col = r->is_folder ? ACCENT_COLOR : GLASS_TEXT_COLOR;
       clipLeft(x + 24.0f, ry, 400.0f, col, r->name);
@@ -639,7 +855,9 @@ void drawReport(void) {
     drawRoundedRect(x + w - 10.0f, by, 4.0f, bh, 2.0f, RGBA8(255, 255, 255, 90));
   }
 
-  const char *hint = mode == MODE_USAGE ? "Cross: open folder    Circle: back / close"
+  const char *hint = mode == MODE_PICK ? "Cross: open collection    Circle: close"
+                   : mode == MODE_COLL ? "Cross: show in folder    Circle: back"
+                   : mode == MODE_USAGE ? "Cross: open folder    Circle: back / close"
                                         : "Cross/Square: mark    Triangle: delete marked    Circle: close";
   pgf_draw_text(x + 20.0f, y + h - 30.0f, GLASS_TEXT_DIM_COLOR, hint);
 }
