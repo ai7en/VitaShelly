@@ -1,3 +1,7 @@
+# VitaShelly 2.35
+
+- Preview: textures are released a few frames after their last use (the GPU could still be drawing them), stricter PNG size checks (<=4096x4096), image loads are logged to log.txt
+
 # VitaShelly 2.34
 
 - Fix freeze when moving the cursor over .vpk files: the preview read the whole package like a stream. The icon is now read directly from the ZIP directory (a few seeks)

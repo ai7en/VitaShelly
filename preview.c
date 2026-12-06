@@ -12,6 +12,7 @@
 #include "message_dialog.h"
 #include "vitashell_config.h"
 #include "preview.h"
+#include "logger.h"
 
 #include <setjmp.h>
 #include <zlib.h>
@@ -23,6 +24,34 @@
 
 #define PREVIEW_DELAY_US (350 * 1000)
 #define PREVIEW_MAX_ICON (2 * 1024 * 1024)
+
+// Textures may still be used by the GPU for a couple of frames after the last draw, so they
+// are released a few frames later instead of right away.
+#define TRASH_SIZE 8
+static struct { vita2d_texture *tex; int age; } trash[TRASH_SIZE];
+
+static void deferredFree(vita2d_texture *t) {
+  int i;
+  for (i = 0; i < TRASH_SIZE; i++) {
+    if (!trash[i].tex) {
+      trash[i].tex = t;
+      trash[i].age = 0;
+      return;
+    }
+  }
+  vita2d_wait_rendering_done(); // trash full (rapid scrolling): safe point is not available, be careful
+  vita2d_free_texture(t);
+}
+
+static void trashTick(void) {
+  int i;
+  for (i = 0; i < TRASH_SIZE; i++) {
+    if (trash[i].tex && ++trash[i].age > 4) {
+      vita2d_free_texture(trash[i].tex);
+      trash[i].tex = NULL;
+    }
+  }
+}
 
 static char current_key[MAX_PATH_LENGTH];
 static uint64_t key_since = 0;
@@ -251,7 +280,7 @@ static int imageTypeOf(const char *name) {
 
 static void freeImage(void) {
   if (img_tex) {
-    vita2d_free_texture(img_tex);
+    deferredFree(img_tex);
     img_tex = NULL;
   }
   img_w = img_h = 0;
@@ -271,6 +300,7 @@ static void loadImage(const char *path, int type) {
 
   if (type == 1) {
     img_type = "JPEG";
+    vsLog("preview: JPEG %s %lld bytes", path, (long long)st.st_size);
     if (st.st_size > IMG_MAX_JPEG) {
       img_too_large = 1;
       return;
@@ -283,15 +313,19 @@ static void loadImage(const char *path, int type) {
   } else if (type == 2) {
     img_type = "PNG";
     uint8_t hdr[24];
+    int hdr_ok = 0;
     if (ReadFile(path, hdr, sizeof(hdr)) == (int)sizeof(hdr) && !memcmp(hdr + 1, "PNG", 3)) {
       img_w = (hdr[16] << 24) | (hdr[17] << 16) | (hdr[18] << 8) | hdr[19];
       img_h = (hdr[20] << 24) | (hdr[21] << 16) | (hdr[22] << 8) | hdr[23];
+      hdr_ok = img_w > 0 && img_h > 0;
     }
-    if (st.st_size > IMG_MAX_PNG || (long long)img_w * img_h > IMG_MAX_PIXELS) {
+    vsLog("preview: PNG %s %dx%d %lld bytes", path, img_w, img_h, (long long)st.st_size);
+    if (!hdr_ok || st.st_size > IMG_MAX_PNG || (long long)img_w * img_h > IMG_MAX_PIXELS || img_w > 4096 || img_h > 4096) {
       img_too_large = 1;
       return;
     }
     img_tex = vita2d_load_PNG_file(path);
+    vsLog("preview: PNG decoded %s", img_tex ? "ok" : "failed");
   } else if (type == 3) {
     img_type = "BMP";
     if (st.st_size > IMG_MAX_BMP) {
@@ -371,6 +405,7 @@ static void drawImageWindow(void) {
 }
 
 void drawCoverPreview(void) {
+  trashTick();
   if (!vitashell_config.show_preview || getDialogStep() != DIALOG_STEP_NONE || isInArchive())
     return;
 
@@ -383,7 +418,7 @@ void drawCoverPreview(void) {
   if (!e || strcmp(e->name, DIR_UP) == 0 || !(e->is_folder || is_vpk)) {
     current_key[0] = '\0';
     if (tex) {
-      vita2d_free_texture(tex);
+      deferredFree(tex);
       tex = NULL;
     }
     return;
@@ -398,7 +433,7 @@ void drawCoverPreview(void) {
     key_since = now;
     loaded = 0;
     if (tex) {
-      vita2d_free_texture(tex);
+      deferredFree(tex);
       tex = NULL;
     }
     return;
