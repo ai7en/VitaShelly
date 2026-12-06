@@ -10,6 +10,7 @@
 #include "glass.h"
 #include "queue.h"
 #include "logger.h"
+#include "history.h"
 
 typedef struct {
   int type;
@@ -97,6 +98,18 @@ static int worker(SceSize args, void *argp) {
       powerUnlock();
 
       vsLog("queue: finished %s -> %d", job->label, res);
+      {
+        const char *kind = "Job";
+        if (job->type == QJOB_CSO) kind = "Convert";
+        else if (job->type == QJOB_EXTRACT) kind = "Extract";
+        else if (job->type == QJOB_FS) {
+          int k = ((FsJob *)job->data)->kind;
+          kind = k == FSJOB_ZIP ? "Compress" : k == FSJOB_MOVE ? "Move" : "Copy";
+        }
+        char ht[200];
+        snprintf(ht, sizeof(ht), "%s: %s", kind, job->label);
+        historyAdd(ht, res < 0 ? res : (cancel_flag || (res == 0 && !result_name[0]) ? 1 : 0));
+      }
       freeJob(job);
       cur_index++;
 

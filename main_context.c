@@ -37,6 +37,7 @@
 #include "reports.h"
 #include "webshare.h"
 #include "tai_editor.h"
+#include "history.h"
 #include "find.h"
 
 // External variables from main.c
@@ -171,6 +172,8 @@ enum MenuMoreEntrys {
   MENU_MORE_ENTRY_SMART_COLLECTIONS,
   MENU_MORE_ENTRY_WEB_TRANSFER,
   MENU_MORE_ENTRY_TAI_EDITOR,
+  MENU_MORE_ENTRY_HISTORY,
+  MENU_MORE_ENTRY_SHARE_QR,
 };
 
 MenuEntry menu_more_entries[] = {
@@ -192,6 +195,8 @@ MenuEntry menu_more_entries[] = {
   { SMART_COLLECTIONS, 16, 0, CTX_INVISIBLE },
   { WEB_TRANSFER,    17, 0, CTX_INVISIBLE },
   { TAI_EDITOR,      18, 0, CTX_INVISIBLE },
+  { HISTORY_VIEW,    19, 0, CTX_INVISIBLE },
+  { SHARE_QR,        20, 0, CTX_INVISIBLE },
 };
 
 #define N_MENU_MORE_ENTRIES (sizeof(menu_more_entries) / sizeof(MenuEntry))
@@ -699,7 +704,9 @@ void setContextMenuMoreVisibilities() {
       menu_more_entries[MENU_MORE_ENTRY_SMART_COLLECTIONS].visibility = !isInArchive() ? CTX_VISIBLE : CTX_INVISIBLE;
       menu_more_entries[MENU_MORE_ENTRY_WEB_TRANSFER].visibility = CTX_VISIBLE;
       menu_more_entries[MENU_MORE_ENTRY_TAI_EDITOR].visibility = CTX_VISIBLE;
+      menu_more_entries[MENU_MORE_ENTRY_HISTORY].visibility = CTX_VISIBLE;
     }
+    menu_more_entries[MENU_MORE_ENTRY_SHARE_QR].visibility = is_file ? CTX_VISIBLE : CTX_INVISIBLE;
     menu_more_entries[MENU_MORE_ENTRY_EXTRACT_ALL].visibility = (is_file && getFileType(file_entry->name) == FILE_TYPE_ARCHIVE) ? CTX_VISIBLE : CTX_INVISIBLE;
     menu_more_entries[MENU_MORE_ENTRY_CHD_TO_BINCUE].visibility = (is_file && ext && strcasecmp(ext, ".chd") == 0) ? CTX_VISIBLE : CTX_INVISIBLE;
   }
@@ -1378,6 +1385,21 @@ static int contextMenuMoreEnterCallback(int sel, void *context) {
     case MENU_MORE_ENTRY_TAI_EDITOR:
       taiEditorStart();
       break;
+
+    case MENU_MORE_ENTRY_HISTORY:
+      historyStartView();
+      break;
+
+    case MENU_MORE_ENTRY_SHARE_QR:
+    {
+      FileListEntry *fe = fileListGetNthEntry(&file_list, base_pos + rel_pos);
+      if (fe && !fe->is_folder) {
+        char full[MAX_PATH_LENGTH];
+        snprintf(full, sizeof(full), "%s%s", file_list.path, fe->name);
+        webshareStartFile(full);
+      }
+      break;
+    }
 
     case MENU_MORE_ENTRY_FIND_DUPLICATES:
       reportStartDuplicates(file_list.path);

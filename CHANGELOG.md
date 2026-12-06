@@ -1,3 +1,9 @@
+# VitaShelly 2.44
+
+- Plugin editor: SELECT opens backups. Triangle makes a backup of config.txt and every plugin file listed in it (ux0:VitaShelly/backups/tai-<date>), Cross restores one (press twice, files go back to their original paths), Square deletes one (press twice)
+- More > "Activity history": what the queue (compress, copy, move, extract, convert), the web page (upload, download, delete, rename, new folder) and the plugin editor did, with time and result. Stored in ux0:VitaShelly/history.txt
+- More > "Send file via QR" (on a file): serves only that one file at a secret address and shows a QR code; scan it with a phone and the file downloads. Nothing else is reachable in this mode
+
 # VitaShelly 2.43
 
 - ZIP/7z compression and Copy/Move (plain copies and moves between partitions) now run in the background queue: start several jobs, keep browsing, progress capsule in the header, L+R+SELECT cancels. A cancelled or failed archive is removed instead of left half-written

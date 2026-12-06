@@ -14,7 +14,7 @@ project(VitaShell C CXX)
 include("${VITASDK}/share/vita.cmake" REQUIRED)
 set(VITA_APP_NAME "VitaShelly")
 set(VITA_TITLEID  "VITASHLY0")
-set(VITA_VERSION  "02.43")
+set(VITA_VERSION  "02.44")
 
 # Flags and includes
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=gnu11 -Wall -Os -Wno-unused-variable -Wno-unused-but-set-variable -Wno-format-truncation -fno-lto")
@@ -105,6 +105,7 @@ add_executable(VitaShell
   webshare.c
   fs_jobs.c
   tai_editor.c
+  history.c
   qrgen.c
   disc.c
   browser.c

@@ -15,6 +15,7 @@
 #include "webshare.h"
 #include "webshare_page.h"
 #include "preview.h"
+#include "history.h"
 
 #include <vita2d.h>
 #include <psp2/net/net.h>
@@ -47,6 +48,7 @@ static volatile int requests = 0;
 static volatile uint64_t cur_done = 0, cur_total = 0;
 static char cur_name[128];
 static int listen_fd = -1;
+static char share_file[MAX_PATH_LENGTH]; // single-file mode: only this file is served
 
 // ---------------------------------------------------------------- helpers
 
@@ -254,9 +256,7 @@ static void handleList(int fd, const char *query) {
   free(o.buf);
 }
 
-static void handleDownload(int fd, const char *query, char *buf) {
-  char path[MAX_PATH_LENGTH];
-  getParam(query, "p", path, sizeof(path));
+static void sendFile(int fd, const char *path, char *buf) {
   if (!pathAllowed(path) || path[strlen(path) - 1] == '/') {
     sendError(fd, 403, "Forbidden");
     return;
@@ -313,6 +313,17 @@ static void handleDownload(int fd, const char *query, char *buf) {
   }
   sceIoClose(f);
   vsLog("web download %s (%llu bytes) %s", path, (unsigned long long)cur_done, ok ? "ok" : "aborted");
+  {
+    char ht[MAX_PATH_LENGTH + 24];
+    snprintf(ht, sizeof(ht), "Web: download %s", path);
+    historyAdd(ht, ok ? 0 : 1);
+  }
+}
+
+static void handleDownload(int fd, const char *query, char *buf) {
+  char path[MAX_PATH_LENGTH];
+  getParam(query, "p", path, sizeof(path));
+  sendFile(fd, path, buf);
 }
 
 static int sendFileOps(int fd, int res) {
@@ -335,6 +346,11 @@ static void handleMkdir(int fd, const char *query) {
   snprintf(path, sizeof(path), "%s%s%s", dir, dir[dl - 1] == '/' ? "" : "/", name);
   int r = sceIoMkdir(path, 0777);
   vsLog("web mkdir %s -> 0x%08X", path, r);
+  {
+    char ht[MAX_PATH_LENGTH + 24];
+    snprintf(ht, sizeof(ht), "Web: new folder %s", path);
+    historyAdd(ht, r < 0 ? r : 0);
+  }
   sendFileOps(fd, r);
 }
 
@@ -372,6 +388,11 @@ static void handleRename(int fd, const char *query) {
   }
   int r = sceIoRename(path, dst);
   vsLog("web rename %s -> %s: 0x%08X", path, dst, r);
+  {
+    char ht[2 * MAX_PATH_LENGTH + 24];
+    snprintf(ht, sizeof(ht), "Web: rename %s to %s", path, name);
+    historyAdd(ht, r < 0 ? r : 0);
+  }
   sendFileOps(fd, r);
 }
 
@@ -387,6 +408,11 @@ static void handleDelete(int fd, const char *query) {
   }
   int r = removePath(path, NULL);
   vsLog("web delete %s -> %d", path, r);
+  {
+    char ht[MAX_PATH_LENGTH + 24];
+    snprintf(ht, sizeof(ht), "Web: delete %s", path);
+    historyAdd(ht, r > 0 ? 0 : -1);
+  }
   sendFileOps(fd, r > 0 ? 0 : -1);
 }
 
@@ -478,6 +504,11 @@ static void handleUpload(int fd, const char *query, long long clen, const char *
     } else {
       sendReply(fd, 200, "OK", "text/plain", "OK", 2);
       vsLog("web upload %s (%lld bytes) ok", path, clen);
+      {
+        char ht[MAX_PATH_LENGTH + 280];
+        snprintf(ht, sizeof(ht), "Web: upload %s", path);
+        historyAdd(ht, 0);
+      }
     }
   } else {
     sceIoRemove(tmp);
@@ -530,11 +561,20 @@ static void handleClient(int fd, char *buf) {
     return;
   }
   char *rest = target + el;
-  if (*rest == '\0') {
+  if (*rest == '\0' && !share_file[0]) {
     // Redirect so relative URLs in the page work
     char h[200];
     int n = snprintf(h, sizeof(h), "HTTP/1.1 302 Found\r\nLocation: %s/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", expect);
     sendAll(fd, h, n);
+    return;
+  }
+
+  if (share_file[0]) {
+    // Single-file mode: any valid request downloads the shared file, nothing else is reachable
+    if (strcmp(method, "GET") == 0)
+      sendFile(fd, share_file, buf);
+    else
+      sendError(fd, 403, "Forbidden");
     return;
   }
 
@@ -643,9 +683,32 @@ static void makeToken(void) {
   token[16] = '\0';
 }
 
+static void startCommon(void);
+
 void webshareStart(void) {
   if (shown)
     return;
+  share_file[0] = '\0';
+  startCommon();
+}
+
+void webshareStartFile(const char *path) {
+  if (shown)
+    return;
+  if (!pathAllowed(path)) {
+    shown = 1;
+    share_file[0] = '\0';
+    url[0] = '\0';
+    qr_size = 0;
+    thread_done = 1;
+    snprintf(error_msg, sizeof(error_msg), "This location cannot be shared");
+    return;
+  }
+  snprintf(share_file, sizeof(share_file), "%s", path);
+  startCommon();
+}
+
+static void startCommon(void) {
   shown = 1;
   error_msg[0] = '\0';
   url[0] = '\0';
@@ -662,7 +725,10 @@ void webshareStart(void) {
   }
   snprintf(ip, sizeof(ip), "%s", info.ip_address);
   makeToken();
-  snprintf(url, sizeof(url), "http://%s:%d/%s/", ip, WS_PORT, token);
+  if (share_file[0])
+    snprintf(url, sizeof(url), "http://%s:%d/%s/f", ip, WS_PORT, token);
+  else
+    snprintf(url, sizeof(url), "http://%s:%d/%s/", ip, WS_PORT, token);
   qr_size = qrgenEncode(url, qr);
 
   stop_flag = 0;
@@ -717,7 +783,7 @@ void drawWebshare(void) {
   const float x = 130.0f, y = 70.0f, w = 700.0f, h = 400.0f;
   drawGlassModalPanel(x, y, w, h, 20.0f);
 
-  pgf_draw_text(x + 24.0f, y + 12.0f, ACCENT_COLOR, "Web transfer");
+  pgf_draw_text(x + 24.0f, y + 12.0f, ACCENT_COLOR, share_file[0] ? "Send file" : "Web transfer");
 
   if (error_msg[0]) {
     pgf_draw_text(x + 24.0f, y + 60.0f, GLASS_TEXT_COLOR, error_msg);
@@ -744,12 +810,20 @@ void drawWebshare(void) {
   // URL may be long; split at the token
   char a[64], b[64];
   snprintf(a, sizeof(a), "http://%s:%d/", ip, WS_PORT);
-  snprintf(b, sizeof(b), "%s/", token);
+  snprintf(b, sizeof(b), share_file[0] ? "%s/f" : "%s/", token);
   pgf_draw_text(rx, y + 82.0f, GLASS_TEXT_COLOR, a);
   pgf_draw_text(rx, y + 108.0f, ACCENT_COLOR, b);
 
-  pgf_draw_text(rx, y + 150.0f, GLASS_TEXT_DIM_COLOR, "Or scan the QR code with a phone.");
-  pgf_draw_text(rx, y + 176.0f, GLASS_TEXT_DIM_COLOR, "Browse, download, upload files.");
+  if (share_file[0]) {
+    const char *base = strrchr(share_file, '/');
+    char nm[72];
+    snprintf(nm, sizeof(nm), "%.64s", base ? base + 1 : share_file);
+    pgf_draw_text(rx, y + 150.0f, GLASS_TEXT_COLOR, nm);
+    pgf_draw_text(rx, y + 176.0f, GLASS_TEXT_DIM_COLOR, "Scan the QR code: the file downloads on the phone.");
+  } else {
+    pgf_draw_text(rx, y + 150.0f, GLASS_TEXT_DIM_COLOR, "Or scan the QR code with a phone.");
+    pgf_draw_text(rx, y + 176.0f, GLASS_TEXT_DIM_COLOR, "Browse, download, upload files.");
+  }
 
   char sz1[20], sz2[20], line[160];
   getSizeString(sz1, bytes_out);

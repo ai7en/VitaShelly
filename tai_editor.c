@@ -11,6 +11,9 @@
 #include "theme.h"
 #include "logger.h"
 #include "tai_editor.h"
+#include "history.h"
+
+#include <psp2/rtc.h>
 
 #include <vita2d.h>
 #include <strings.h>
@@ -42,6 +45,14 @@ static uint64_t message_until = 0;
 static int pending_del = -1;
 static uint64_t pending_until = 0;
 static int confirm_discard = 0;
+
+#define BK_ROOT "ux0:VitaShelly/backups"
+#define MAX_BK 64
+static int bk_mode = 0;
+static char bk_names[MAX_BK][40];
+static int bk_n = 0, bk_cursor = 0, bk_scroll = 0;
+static int bk_pending = 0, bk_pending_idx = -1; // 1 restore, 2 delete
+static uint64_t bk_pending_until = 0;
 
 static void say(const char *m) {
   snprintf(message, sizeof(message), "%s", m);
@@ -165,7 +176,7 @@ void taiEditorStart(void) {
   if (active)
     return;
   memset(message, 0, sizeof(message));
-  modified = confirm_discard = picking = 0;
+  modified = confirm_discard = picking = bk_mode = bk_pending = 0;
   pending_del = -1;
   cursor = scroll = 0;
 
@@ -311,6 +322,229 @@ static void insertAfter(int idx, const char *path) {
   selectLine(idx + 1);
 }
 
+
+/* ---------------- backups ---------------- */
+
+static void bkRefresh(void) {
+  bk_n = 0;
+  SceUID d = sceIoDopen(BK_ROOT);
+  if (d < 0)
+    return;
+  SceIoDirent e;
+  memset(&e, 0, sizeof(e));
+  while (sceIoDread(d, &e) > 0 && bk_n < MAX_BK) {
+    if (SCE_S_ISDIR(e.d_stat.st_mode) && strncmp(e.d_name, "tai-", 4) == 0)
+      snprintf(bk_names[bk_n++], sizeof(bk_names[0]), "%s", e.d_name);
+    memset(&e, 0, sizeof(e));
+  }
+  sceIoDclose(d);
+
+  // Newest first (the names sort by date)
+  int i, j;
+  for (i = 0; i < bk_n; i++)
+    for (j = i + 1; j < bk_n; j++)
+      if (strcmp(bk_names[j], bk_names[i]) > 0) {
+        char t[40];
+        memcpy(t, bk_names[i], sizeof(t));
+        memcpy(bk_names[i], bk_names[j], sizeof(t));
+        memcpy(bk_names[j], t, sizeof(t));
+      }
+  if (bk_cursor >= bk_n) bk_cursor = bk_n - 1;
+  if (bk_cursor < 0) bk_cursor = 0;
+}
+
+static int bkCreate(void) {
+  if (modified)
+    return -2; // save first, the backup must match what is on disk
+
+  SceDateTime t;
+  memset(&t, 0, sizeof(t));
+  sceRtcGetCurrentClockLocalTime(&t);
+
+  char dir[MAX_PATH_LENGTH], files[MAX_PATH_LENGTH], p[MAX_PATH_LENGTH + 64];
+  snprintf(dir, sizeof(dir), BK_ROOT "/tai-%04d-%02d-%02d_%02d-%02d-%02d", t.year, t.month, t.day, t.hour,
+           t.minute, t.second);
+  snprintf(files, sizeof(files), "%s/files", dir);
+
+  sceIoMkdir("ux0:VitaShelly", 0777);
+  sceIoMkdir(BK_ROOT, 0777);
+  sceIoMkdir(dir, 0777);
+  sceIoMkdir(files, 0777);
+
+  snprintf(p, sizeof(p), "%s/config.txt", dir);
+  int r = copyFile(cfg_path, p, NULL);
+  if (r <= 0)
+    return r < 0 ? r : -1;
+
+  snprintf(p, sizeof(p), "%s/manifest.txt", dir);
+  char manifest[8192];
+  int mo = 0, i, n = 0;
+  mo += snprintf(manifest, sizeof(manifest), "%s\n", cfg_path);
+  for (i = 0; i < n_lines; i++) {
+    if ((lines[i].type != T_PLUGIN && lines[i].type != T_DISABLED) || !exists(lines[i].text))
+      continue;
+    // The same plugin can be listed in several sections: keep one copy
+    int k, dup = 0;
+    for (k = 0; k < i; k++)
+      if ((lines[k].type == T_PLUGIN || lines[k].type == T_DISABLED) && strcmp(lines[k].text, lines[i].text) == 0)
+        dup = 1;
+    if (dup)
+      continue;
+
+    const char *base = strrchr(lines[i].text, '/');
+    base = base ? base + 1 : lines[i].text;
+    char dst[MAX_PATH_LENGTH + 64];
+    snprintf(dst, sizeof(dst), "%s/%03d_%s", files, n, base);
+    if (copyFile(lines[i].text, dst, NULL) > 0 && mo + 300 < (int)sizeof(manifest)) {
+      mo += snprintf(manifest + mo, sizeof(manifest) - mo, "%03d_%s|%s\n", n, base, lines[i].text);
+      n++;
+    }
+  }
+  WriteFile(p, manifest, mo);
+  vsLog("tai backup %s (%d plugin files)", dir, n);
+  return n;
+}
+
+static int bkRestore(const char *name) {
+  char dir[MAX_PATH_LENGTH], p[MAX_PATH_LENGTH + 64];
+  snprintf(dir, sizeof(dir), BK_ROOT "/%s", name);
+  snprintf(p, sizeof(p), "%s/manifest.txt", dir);
+
+  void *mf = NULL;
+  int size = allocateReadFile(p, &mf);
+  if (size < 0)
+    return size;
+
+  char *text = malloc(size + 1);
+  if (!text) {
+    free(mf);
+    return VITASHELL_ERROR_NO_MEMORY;
+  }
+  memcpy(text, mf, size);
+  text[size] = '\0';
+  free(mf);
+
+  int failed = 0, restored = 0;
+  char *save = NULL;
+  char *line = strtok_r(text, "\n", &save);
+  char target_cfg[MAX_PATH_LENGTH] = "";
+  int first = 1;
+  while (line) {
+    char *bar = strchr(line, '|');
+    if (first) {
+      snprintf(target_cfg, sizeof(target_cfg), "%s", line);
+      first = 0;
+    } else if (bar) {
+      *bar = '\0';
+      char src[MAX_PATH_LENGTH + 64];
+      snprintf(src, sizeof(src), "%s/files/%s", dir, line);
+      if (copyFile(src, bar + 1, NULL) > 0)
+        restored++;
+      else
+        failed++;
+    }
+    line = strtok_r(NULL, "\n", &save);
+  }
+  free(text);
+
+  if (target_cfg[0]) {
+    snprintf(p, sizeof(p), "%s/config.txt", dir);
+    if (copyFile(p, target_cfg, NULL) <= 0)
+      return -1;
+    snprintf(cfg_path, sizeof(cfg_path), "%s", target_cfg);
+  }
+  vsLog("tai restore %s: %d files, %d failed", name, restored, failed);
+  return failed > 0 ? 1000 + failed : 0;
+}
+
+static void reloadFromDisk(void) {
+  char keep[MAX_PATH_LENGTH];
+  snprintf(keep, sizeof(keep), "%s", cfg_path);
+  free(lines);
+  lines = NULL;
+  if (loadFile() < 0) {
+    snprintf(cfg_path, sizeof(cfg_path), "%s", keep);
+    n_lines = 0;
+  }
+  modified = 0;
+  cursor = scroll = 0;
+  rebuildVis();
+}
+
+static void bkCtrl(void) {
+  uint64_t now = sceKernelGetProcessTimeWide();
+  if (bk_pending && now > bk_pending_until)
+    bk_pending = 0;
+
+  if (pressed_pad[PAD_CANCEL]) {
+    bk_mode = 0;
+    return;
+  }
+
+  if (hold_pad[PAD_UP] || hold2_pad[PAD_LEFT_ANALOG_UP]) bk_cursor--;
+  else if (hold_pad[PAD_DOWN] || hold2_pad[PAD_LEFT_ANALOG_DOWN]) bk_cursor++;
+  if (bk_cursor >= bk_n) bk_cursor = bk_n - 1;
+  if (bk_cursor < 0) bk_cursor = 0;
+  if (bk_cursor < bk_scroll) bk_scroll = bk_cursor;
+  if (bk_cursor >= bk_scroll + ROWS_VISIBLE) bk_scroll = bk_cursor - ROWS_VISIBLE + 1;
+
+  if (pressed_pad[PAD_TRIANGLE]) {
+    int r = bkCreate();
+    if (r == -2) {
+      say("Save the config first (START), then make a backup");
+    } else if (r < 0) {
+      errorDialog(r);
+    } else {
+      char m[96];
+      snprintf(m, sizeof(m), "Backup created: config + %d plugin files", r);
+      say(m);
+      historyAdd("Plugin backup created", 0);
+      bkRefresh();
+      bk_cursor = 0;
+      bk_scroll = 0;
+    }
+    return;
+  }
+
+  if (bk_n == 0)
+    return;
+
+  if (pressed_pad[PAD_ENTER]) {
+    if (bk_pending == 1 && bk_pending_idx == bk_cursor) {
+      bk_pending = 0;
+      int r = bkRestore(bk_names[bk_cursor]);
+      char h[96];
+      snprintf(h, sizeof(h), "Plugin backup restored: %s", bk_names[bk_cursor]);
+      historyAdd(h, r < 0 ? r : 0);
+      if (r < 0) {
+        errorDialog(r);
+      } else {
+        reloadFromDisk();
+        say(r > 0 ? "Restored, some plugin files failed. Restart the Vita" : "Restored. Restart the Vita to apply");
+      }
+    } else {
+      bk_pending = 1;
+      bk_pending_idx = bk_cursor;
+      bk_pending_until = now + 3000000ULL;
+      say("Press Cross again to restore this backup (overwrites current files)");
+    }
+  } else if (pressed_pad[PAD_SQUARE]) {
+    if (bk_pending == 2 && bk_pending_idx == bk_cursor) {
+      bk_pending = 0;
+      char dir[MAX_PATH_LENGTH];
+      snprintf(dir, sizeof(dir), BK_ROOT "/%s", bk_names[bk_cursor]);
+      removePath(dir, NULL);
+      bkRefresh();
+      say("Backup deleted");
+    } else {
+      bk_pending = 2;
+      bk_pending_idx = bk_cursor;
+      bk_pending_until = now + 3000000ULL;
+      say("Press Square again to delete this backup");
+    }
+  }
+}
+
 static void close_editor(void) {
   freeAll();
   active = 0;
@@ -320,6 +554,11 @@ void taiEditorCtrl(void) {
   uint64_t now = sceKernelGetProcessTimeWide();
   if (pending_del >= 0 && now > pending_until)
     pending_del = -1;
+
+  if (bk_mode) {
+    bkCtrl();
+    return;
+  }
 
   if (picking) {
     if (pressed_pad[PAD_CANCEL]) {
@@ -402,12 +641,21 @@ void taiEditorCtrl(void) {
   if (pressed_pad[PAD_TRIANGLE])
     startPicker();
 
+  if (pressed_pad[PAD_SELECT]) {
+    bkRefresh();
+    bk_mode = 1;
+    bk_pending = 0;
+    bk_cursor = bk_scroll = 0;
+    return;
+  }
+
   if (pressed_pad[PAD_START]) {
     int r = save();
     if (r < 0) {
       errorDialog(r);
     } else {
       modified = 0;
+      historyAdd("Plugin editor: config.txt saved", 0);
       say("Saved (backup: config.txt.bak). Restart the Vita to apply");
     }
   }
@@ -431,6 +679,28 @@ void drawTaiEditor(void) {
   clipText(x + 20.0f, y + 10.0f, w - 40.0f, ACCENT_COLOR, title);
 
   const uint32_t warn = RGBA8(255, 130, 115, 255);
+
+  if (bk_mode) {
+    pgf_draw_text(x + 24.0f, y + 40.0f, GLASS_TEXT_DIM_COLOR, "Backups of config.txt and plugin files (ux0:VitaShelly/backups):");
+    if (bk_n == 0)
+      pgf_draw_text(x + 24.0f, y + 72.0f, GLASS_TEXT_COLOR, "No backups yet. Triangle creates one");
+    int bi;
+    for (bi = 0; bi < ROWS_VISIBLE; bi++) {
+      int idx = bk_scroll + bi;
+      if (idx >= bk_n)
+        break;
+      float ry = y + 68.0f + bi * 20.0f;
+      if (idx == bk_cursor)
+        drawRoundedRect(x + 10.0f, ry - 1.0f, w - 20.0f, 21.0f, 10.0f, FOCUS_COLOR);
+      pgf_draw_text(x + 24.0f, ry, GLASS_TEXT_COLOR, bk_names[idx] + 4);
+    }
+    uint64_t bnow = sceKernelGetProcessTimeWide();
+    if (message[0] && bnow < message_until)
+      pgf_draw_text(x + 24.0f, y + h - 56.0f, GLASS_TEXT_COLOR, message);
+    pgf_draw_text(x + 24.0f, y + h - 30.0f, GLASS_TEXT_DIM_COLOR,
+                  "Triangle: new backup   Cross: restore   Square: delete   Circle: back");
+    return;
+  }
 
   if (picking) {
     pgf_draw_text(x + 24.0f, y + 40.0f, GLASS_TEXT_DIM_COLOR, "Add plugin after the selected line:");
@@ -482,5 +752,5 @@ void drawTaiEditor(void) {
     pgf_draw_text(x + 24.0f, y + h - 56.0f, GLASS_TEXT_COLOR, message);
 
   pgf_draw_text(x + 24.0f, y + h - 30.0f, GLASS_TEXT_DIM_COLOR,
-                "Cross: on/off   Square: remove   L/R: move   Triangle: add   START: save   Circle: back");
+                "Cross: on/off  Square: remove  L/R: move  Triangle: add  START: save  SELECT: backups  Circle: back");
 }
