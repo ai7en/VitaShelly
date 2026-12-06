@@ -36,6 +36,7 @@
 #include "queue.h"
 #include "reports.h"
 #include "webshare.h"
+#include "tai_editor.h"
 #include "find.h"
 
 // External variables from main.c
@@ -169,6 +170,7 @@ enum MenuMoreEntrys {
   MENU_MORE_ENTRY_FIND_DUPLICATES,
   MENU_MORE_ENTRY_SMART_COLLECTIONS,
   MENU_MORE_ENTRY_WEB_TRANSFER,
+  MENU_MORE_ENTRY_TAI_EDITOR,
 };
 
 MenuEntry menu_more_entries[] = {
@@ -189,6 +191,7 @@ MenuEntry menu_more_entries[] = {
   { FIND_DUPLICATES, 15, 0, CTX_INVISIBLE },
   { SMART_COLLECTIONS, 16, 0, CTX_INVISIBLE },
   { WEB_TRANSFER,    17, 0, CTX_INVISIBLE },
+  { TAI_EDITOR,      18, 0, CTX_INVISIBLE },
 };
 
 #define N_MENU_MORE_ENTRIES (sizeof(menu_more_entries) / sizeof(MenuEntry))
@@ -695,6 +698,7 @@ void setContextMenuMoreVisibilities() {
       menu_more_entries[MENU_MORE_ENTRY_FIND_DUPLICATES].visibility = in_dir ? CTX_VISIBLE : CTX_INVISIBLE;
       menu_more_entries[MENU_MORE_ENTRY_SMART_COLLECTIONS].visibility = !isInArchive() ? CTX_VISIBLE : CTX_INVISIBLE;
       menu_more_entries[MENU_MORE_ENTRY_WEB_TRANSFER].visibility = CTX_VISIBLE;
+      menu_more_entries[MENU_MORE_ENTRY_TAI_EDITOR].visibility = CTX_VISIBLE;
     }
     menu_more_entries[MENU_MORE_ENTRY_EXTRACT_ALL].visibility = (is_file && getFileType(file_entry->name) == FILE_TYPE_ARCHIVE) ? CTX_VISIBLE : CTX_INVISIBLE;
     menu_more_entries[MENU_MORE_ENTRY_CHD_TO_BINCUE].visibility = (is_file && ext && strcasecmp(ext, ".chd") == 0) ? CTX_VISIBLE : CTX_INVISIBLE;
@@ -1077,6 +1081,42 @@ static int contextMenuMainEnterCallback(int sel, void *context) {
           break;
       }
 
+      // Plain copies and moves between partitions run in the background queue
+      int same_part = 0;
+      {
+        const char *a = strchr(file_list.path, ':'), *b = strchr(copy_list.path, ':');
+        if (a && b && (a - file_list.path) == (b - copy_list.path) &&
+            strncasecmp(file_list.path, copy_list.path, a - file_list.path) == 0)
+          same_part = 1;
+      }
+      int queueable = copy_mode != COPY_MODE_EXTRACT && copy_list.length > 0 &&
+                      (copy_mode == COPY_MODE_NORMAL || !same_part) &&
+                      !(pfs_mounted_path[0] && strstr(copy_list.path, pfs_mounted_path));
+
+      if (queueable) {
+        FsJob job;
+        memset(&job, 0, sizeof(job));
+        job.kind = copy_mode == COPY_MODE_MOVE ? FSJOB_MOVE : FSJOB_COPY;
+        snprintf(job.src_dir, sizeof(job.src_dir), "%s", copy_list.path);
+        snprintf(job.dst, sizeof(job.dst), "%s", file_list.path);
+
+        char label[48];
+        snprintf(label, sizeof(label), "%s", copy_list.head->name);
+
+        int r = fsjobSetNames(&job, copy_list.head, copy_list.length);
+        if (r == 0)
+          r = queueAddFs(&job, label);
+
+        if (r == 0) {
+          fileListEmpty(&mark_list);
+          if (copy_mode == COPY_MODE_MOVE)
+            fileListEmpty(&copy_list);
+        } else {
+          errorDialog(r);
+        }
+        break;
+      }
+
       initMessageDialog(MESSAGE_DIALOG_PROGRESS_BAR, language_container[copy_text]);
       setDialogStep(DIALOG_STEP_PASTE);
       break;
@@ -1333,6 +1373,10 @@ static int contextMenuMoreEnterCallback(int sel, void *context) {
 
     case MENU_MORE_ENTRY_WEB_TRANSFER:
       webshareStart();
+      break;
+
+    case MENU_MORE_ENTRY_TAI_EDITOR:
+      taiEditorStart();
       break;
 
     case MENU_MORE_ENTRY_FIND_DUPLICATES:

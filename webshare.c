@@ -14,6 +14,7 @@
 #include "qrgen.h"
 #include "webshare.h"
 #include "webshare_page.h"
+#include "preview.h"
 
 #include <vita2d.h>
 #include <psp2/net/net.h>
@@ -314,6 +315,100 @@ static void handleDownload(int fd, const char *query, char *buf) {
   vsLog("web download %s (%llu bytes) %s", path, (unsigned long long)cur_done, ok ? "ok" : "aborted");
 }
 
+static int sendFileOps(int fd, int res) {
+  if (res >= 0)
+    sendReply(fd, 200, "OK", "text/plain", "OK", 2);
+  else
+    sendError(fd, 500, "Operation failed");
+  return res;
+}
+
+static void handleMkdir(int fd, const char *query) {
+  char dir[MAX_PATH_LENGTH], name[256], path[MAX_PATH_LENGTH + 260];
+  getParam(query, "p", dir, sizeof(dir));
+  getParam(query, "n", name, sizeof(name));
+  if (!pathAllowed(dir) || !nameAllowed(name)) {
+    sendError(fd, 403, "Forbidden");
+    return;
+  }
+  size_t dl = strlen(dir);
+  snprintf(path, sizeof(path), "%s%s%s", dir, dir[dl - 1] == '/' ? "" : "/", name);
+  int r = sceIoMkdir(path, 0777);
+  vsLog("web mkdir %s -> 0x%08X", path, r);
+  sendFileOps(fd, r);
+}
+
+static int isRootPath(const char *p) {
+  int i;
+  for (i = 0; i < 4; i++) {
+    size_t l = strlen(roots[i]);
+    if (strncmp(p, roots[i], l) == 0 && (p[l] == '\0' || (p[l] == '/' && p[l + 1] == '\0')))
+      return 1;
+  }
+  return 0;
+}
+
+static void handleRename(int fd, const char *query) {
+  char path[MAX_PATH_LENGTH], name[256], dst[MAX_PATH_LENGTH + 260];
+  getParam(query, "p", path, sizeof(path));
+  getParam(query, "n", name, sizeof(name));
+  size_t pl = strlen(path);
+  while (pl > 1 && path[pl - 1] == '/')
+    path[--pl] = '\0';
+  if (!pathAllowed(path) || isRootPath(path) || !nameAllowed(name)) {
+    sendError(fd, 403, "Forbidden");
+    return;
+  }
+  snprintf(dst, sizeof(dst), "%s", path);
+  char *sl = strrchr(dst, '/');
+  if (!sl) {
+    sendError(fd, 403, "Forbidden");
+    return;
+  }
+  snprintf(sl + 1, sizeof(dst) - (sl + 1 - dst), "%s", name);
+  if (checkFileExist(dst) || checkFolderExist(dst)) {
+    sendError(fd, 409, "Already exists");
+    return;
+  }
+  int r = sceIoRename(path, dst);
+  vsLog("web rename %s -> %s: 0x%08X", path, dst, r);
+  sendFileOps(fd, r);
+}
+
+static void handleDelete(int fd, const char *query) {
+  char path[MAX_PATH_LENGTH];
+  getParam(query, "p", path, sizeof(path));
+  size_t pl = strlen(path);
+  while (pl > 1 && path[pl - 1] == '/')
+    path[--pl] = '\0';
+  if (!pathAllowed(path) || isRootPath(path)) {
+    sendError(fd, 403, "Forbidden");
+    return;
+  }
+  int r = removePath(path, NULL);
+  vsLog("web delete %s -> %d", path, r);
+  sendFileOps(fd, r > 0 ? 0 : -1);
+}
+
+static void handleIcon(int fd, const char *query) {
+  char path[MAX_PATH_LENGTH];
+  getParam(query, "p", path, sizeof(path));
+  if (!pathAllowed(path)) {
+    sendError(fd, 403, "Forbidden");
+    return;
+  }
+  int size = 0;
+  void *png = previewReadIcon(path, &size);
+  if (!png || size <= 0) {
+    free(png);
+    sendError(fd, 404, "No icon");
+    return;
+  }
+  sendReply(fd, 200, "OK", "image/png", png, size);
+  bytes_out += size;
+  free(png);
+}
+
 // head/hlen: bytes of the body that were already received together with the header
 static void handleUpload(int fd, const char *query, long long clen, const char *head, int hlen, char *buf) {
   char dir[MAX_PATH_LENGTH], name[256], path[MAX_PATH_LENGTH + 260], tmp[MAX_PATH_LENGTH + 270];
@@ -456,6 +551,14 @@ static void handleClient(int fd, char *buf) {
     handleList(fd, query);
   } else if (strcmp(method, "GET") == 0 && strcmp(rest, "/api/dl") == 0) {
     handleDownload(fd, query, buf);
+  } else if (strcmp(method, "GET") == 0 && strcmp(rest, "/api/icon") == 0) {
+    handleIcon(fd, query);
+  } else if (strcmp(method, "POST") == 0 && strcmp(rest, "/api/mkdir") == 0) {
+    handleMkdir(fd, query);
+  } else if (strcmp(method, "POST") == 0 && strcmp(rest, "/api/rename") == 0) {
+    handleRename(fd, query);
+  } else if (strcmp(method, "POST") == 0 && strcmp(rest, "/api/rm") == 0) {
+    handleDelete(fd, query);
   } else if ((strcmp(method, "PUT") == 0 || strcmp(method, "POST") == 0) && strcmp(rest, "/api/up") == 0) {
     handleUpload(fd, query, clen, hdr + end, got - end, buf);
   } else {

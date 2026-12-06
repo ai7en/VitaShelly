@@ -852,6 +852,29 @@ static void drawImageWindow(void) {
   pgf_draw_text(x + 16.0f, y + 342.0f, GLASS_TEXT_DIM_COLOR, "Right: hide");
 }
 
+// Icon (PNG bytes, malloc'ed) of a .vpk/.zip (sce_sys/icon0.png) or .pbp (ICON0.PNG); NULL if none.
+void *previewReadIcon(const char *path, int *size) {
+  const char *dot = strrchr(path, '.');
+  *size = 0;
+  if (!dot)
+    return NULL;
+
+  if (strcasecmp(dot, ".pbp") == 0)
+    return pbpSection(path, 1, size);
+
+  if (strcasecmp(dot, ".vpk") == 0 || strcasecmp(dot, ".zip") == 0) {
+    const char *want[1] = { "sce_sys/icon0.png" };
+    void *outs[1];
+    int sizes[1];
+    ZipInfo zi;
+    zipLook(path, want, outs, sizes, 1, &zi);
+    if (outs[0])
+      *size = sizes[0];
+    return outs[0];
+  }
+  return NULL;
+}
+
 void drawCoverPreview(void) {
   trashTick();
   if (!vitashell_config.show_preview || getDialogStep() != DIALOG_STEP_NONE || isInArchive())

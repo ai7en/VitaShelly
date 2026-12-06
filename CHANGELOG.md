@@ -1,3 +1,9 @@
+# VitaShelly 2.43
+
+- ZIP/7z compression and Copy/Move (plain copies and moves between partitions) now run in the background queue: start several jobs, keep browsing, progress capsule in the header, L+R+SELECT cancels. A cancelled or failed archive is removed instead of left half-written
+- Web transfer: delete, rename and new folder from the browser page (with confirmation), thumbnails for images and LiveArea icons for VPK/ZIP/PBP files
+- More > "Plugin editor (taiHEN)": edit ur0:tai/config.txt (falls back to ux0:tai/config.txt). Cross enables/disables a plugin (comments the line out), Square removes it (press twice), L/R moves it, Triangle adds a plugin file found in ur0:tai / ux0:tai, START saves. Shows "file missing" and "wrong section?" (kernel module outside *KERNEL). The previous file is kept as config.txt.bak
+
 # VitaShelly 2.42
 
 - More > "Web transfer (Wi-Fi)": starts a small HTTP server (port 8080) so you can browse ux0:/uma0:/imc0:/xmc0:, download and upload files from a browser on the same Wi-Fi (drag and drop, progress bars). The address contains a random secret token; a QR code of the address is shown on screen. Circle stops the server. Plain HTTP, local network only

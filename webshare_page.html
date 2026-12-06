@@ -8,7 +8,10 @@ h1{font-size:20px;margin:6px 0 12px;font-weight:600}
 #path{word-break:break-all;color:#8fd0ff}#path a{color:#8fd0ff;text-decoration:none;cursor:pointer}
 .row{display:flex;align-items:center;gap:10px;padding:9px 8px;border-radius:8px;text-decoration:none;color:inherit}
 .row:hover{background:rgba(255,255,255,.1)}.row .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .s{color:#9fb3c8;font-size:13px}
-.dir .n{color:#8fd0ff}
+.dir .n{color:#8fd0ff}.row a.n{color:inherit;text-decoration:none;cursor:pointer}.dir a.n{color:#8fd0ff}
+.th{width:36px;height:36px;border-radius:6px;object-fit:cover;background:rgba(255,255,255,.08)}
+.row button{padding:3px 8px;font-size:13px;background:rgba(255,255,255,.12);opacity:.0}.row:hover button{opacity:1}@media(hover:none){.row button{opacity:1}}
+.row button.del{background:#b3372f}
 #drop{border:2px dashed rgba(255,255,255,.3);text-align:center;padding:18px;border-radius:12px;color:#9fb3c8}
 #drop.over{background:rgba(143,208,255,.15);border-color:#8fd0ff}
 button,label.b{background:#2d7dd2;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font:inherit}
@@ -17,7 +20,7 @@ button,label.b{background:#2d7dd2;color:#fff;border:0;border-radius:8px;padding:
 </style></head><body><main>
 <h1>VitaShelly &middot; file transfer</h1>
 <div class="card"><div id="path"></div></div>
-<div class="card" id="drop"><label class="b">Upload files<input id="f" type="file" multiple hidden></label> &nbsp;or drop them here
+<div class="card" id="drop"><label class="b">Upload files<input id="f" type="file" multiple hidden></label> <button id="mk">New folder</button> &nbsp;or drop files here
 <div id="ups"></div></div>
 <div class="card" id="list"></div>
 <script>
@@ -33,14 +36,21 @@ if(d.path){var parts=d.path.split('/'),acc='';parts.forEach(function(s,i){if(s==
 var t=acc;pe.innerHTML+=' / <a data-p="'+esc(t)+'">'+esc(s)+'</a>'});
 [].forEach.call(pe.querySelectorAll('a[data-p]'),function(a){a.onclick=function(){go(a.getAttribute('data-p'))}})}
 var h='';if(d.path){var up=d.path.replace(/\/$/,'');var i=up.lastIndexOf('/');var par=(i<0||up.slice(-1)===':')?'':up.slice(0,i+1);if(up.indexOf('/')<0)par='';
-h+='<a class="row dir" data-go="'+esc(par)+'"><span class="n">..</span></a>'}
+h+='<div class="row dir"><a class="n" data-go="'+esc(par)+'">..</a></div>'}
 d.items.sort(function(a,b){return (b.d-a.d)||a.n.toLowerCase().localeCompare(b.n.toLowerCase())});
-d.items.forEach(function(it){var full=(d.path||'')+it.n;
-if(it.d)h+='<a class="row dir" data-go="'+esc(full+'/')+'"><span class="n">'+esc(it.n)+'/</span></a>';
-else h+='<a class="row" href="'+base+'/api/dl?p='+q(full)+'"><span class="n">'+esc(it.n)+'</span><span class="s">'+fmt(it.s)+'</span></a>'});
+d.items.forEach(function(it){var full=(d.path||'')+it.n;var ops=d.path?'<button data-ren="'+esc(full)+'">Rename</button><button class="del" data-del="'+esc(full)+'">Delete</button>':'';
+if(it.d)h+='<div class="row dir"><a class="n" data-go="'+esc(full+'/')+'">'+esc(it.n)+'/</a>'+ops+'</div>';
+else{var th='';var ext=(it.n.split('.').pop()||'').toLowerCase();
+if(/^(png|jpe?g|gif|webp|bmp)$/.test(ext)&&it.s<6000000)th='<img class="th" loading="lazy" onerror="this.style.display=\'none\'" src="'+base+'/api/dl?p='+q(full)+'">';
+else if(/^(vpk|zip|pbp)$/.test(ext))th='<img class="th" loading="lazy" onerror="this.style.display=\'none\'" src="'+base+'/api/icon?p='+q(full)+'">';
+h+='<div class="row">'+th+'<a class="n" href="'+base+'/api/dl?p='+q(full)+'">'+esc(it.n)+'</a><span class="s">'+fmt(it.s)+'</span>'+ops+'</div>'}});
 if(d.trunc)h+='<div class="s">List truncated</div>';
 var l=document.getElementById('list');l.innerHTML=h||'Empty';
-[].forEach.call(l.querySelectorAll('[data-go]'),function(a){a.onclick=function(){go(a.getAttribute('data-go'))}})}
+[].forEach.call(l.querySelectorAll('[data-go]'),function(a){a.onclick=function(){go(a.getAttribute('data-go'))}});
+[].forEach.call(l.querySelectorAll('[data-ren]'),function(b){b.onclick=function(){var p=b.getAttribute('data-ren');var o=p.replace(/\/$/,'').split('/').pop();var n=prompt('New name',o);if(n&&n!==o)post('rename','p='+q(p)+'&n='+q(n))}});
+[].forEach.call(l.querySelectorAll('[data-del]'),function(b){b.onclick=function(){var p=b.getAttribute('data-del');if(confirm('Delete '+p+' ? This cannot be undone.'))post('rm','p='+q(p))}})}
+function post(op,params){var x=new XMLHttpRequest();x.open('POST',base+'/api/'+op+'?'+params);x.onload=function(){if(x.status!=200)alert(op+' failed: '+x.responseText);go(cur)};x.onerror=function(){alert('Connection lost')};x.send()}
+document.getElementById('mk').onclick=function(){if(!cur){alert('Open a folder first');return}var n=prompt('Folder name');if(n)post('mkdir','p='+q(cur)+'&n='+q(n))};
 function upload(files){if(!cur){alert('Open a folder first (ux0: etc.)');return}
 [].forEach.call(files,function(f){var el=document.createElement('div');el.className='up';el.innerHTML=esc(f.name)+'<div class="bar"><i></i></div>';document.getElementById('ups').appendChild(el);
 var x=new XMLHttpRequest();x.open('PUT',base+'/api/up?p='+q(cur)+'&n='+q(f.name));

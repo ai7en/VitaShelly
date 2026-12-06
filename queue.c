@@ -56,12 +56,21 @@ int queueHasSpace(const char *path, uint64_t needed) {
   return (needed >= free_size + extra) ? (int)0x8001001C : 1;
 }
 
+static void freeJob(QueueJob *job) {
+  if (job->type == QJOB_FS && job->data)
+    fsjob_free((FsJob *)job->data);
+  free(job->data);
+  free(job);
+}
+
 static int runJob(QueueJob *job) {
   switch (job->type) {
     case QJOB_CSO:
       return cso_run((CsoBatch *)job->data, result_name, sizeof(result_name));
     case QJOB_EXTRACT:
       return extract_run((ExtractArguments *)job->data, result_name, sizeof(result_name));
+    case QJOB_FS:
+      return fsjob_run((FsJob *)job->data, result_name, sizeof(result_name));
   }
   return -1;
 }
@@ -88,8 +97,7 @@ static int worker(SceSize args, void *argp) {
       powerUnlock();
 
       vsLog("queue: finished %s -> %d", job->label, res);
-      free(job->data);
-      free(job);
+      freeJob(job);
       cur_index++;
 
       if (res != 0 || result_name[0]) { // 0 with no name = cancelled
@@ -103,10 +111,8 @@ static int worker(SceSize args, void *argp) {
           QueueJob *j = jobs[q_head % QUEUE_MAX_JOBS];
           jobs[q_head % QUEUE_MAX_JOBS] = NULL;
           q_head++;
-          if (j) {
-            free(j->data);
-            free(j);
-          }
+          if (j)
+            freeJob(j);
         }
         cancel_flag = 0;
       }
@@ -166,6 +172,13 @@ int queueAddCso(const CsoBatch *batch, const char *label) {
 
 int queueAddExtract(const ExtractArguments *args, const char *label) {
   return add(QJOB_EXTRACT, args, sizeof(ExtractArguments), label);
+}
+
+int queueAddFs(const FsJob *job, const char *label) {
+  int r = add(QJOB_FS, job, sizeof(FsJob), label);
+  if (r < 0)
+    free(job->names);
+  return r;
 }
 
 int queueActive(void) {

@@ -27,6 +27,7 @@ typedef struct {
   char *path;
 } CompressArguments;
 
+int makeZip(const char *zip_file, const char *src_path, int filename_start, int level, int append, FileProcessParam *param);
 int sevenZipFinish(void);
 int compress_thread(SceSize args_size, CompressArguments *args);
 

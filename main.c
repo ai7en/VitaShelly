@@ -868,19 +868,29 @@ int dialogSteps() {
         } else {
           snprintf(cur_file, MAX_PATH_LENGTH, "%s%s", file_list.path, compress_name);
 
-          CompressArguments args;
-          args.file_list = &file_list;
-          args.mark_list = &mark_list;
-          args.index = base_pos + rel_pos;
-          args.level = atoi(level);
-          args.path = cur_file;
+          // Runs in the background queue
+          FileListEntry *fe = fileListGetNthEntry(&file_list, base_pos + rel_pos);
+          int marked = fe && fileListFindEntry(&mark_list, fe->name);
 
-          initMessageDialog(MESSAGE_DIALOG_PROGRESS_BAR, language_container[COMPRESSING]);
-          setDialogStep(DIALOG_STEP_COMPRESSING);
+          FsJob job;
+          memset(&job, 0, sizeof(job));
+          job.kind = FSJOB_ZIP;
+          job.level = atoi(level);
+          snprintf(job.src_dir, sizeof(job.src_dir), "%s", file_list.path);
+          snprintf(job.dst, sizeof(job.dst), "%s", cur_file);
 
-          SceUID thid = sceKernelCreateThread("compress_thread", (SceKernelThreadEntry)compress_thread, 0x40, 0x100000, 0, 0, NULL);
-          if (thid >= 0)
-            sceKernelStartThread(thid, sizeof(CompressArguments), &args);
+          int r = fe ? fsjobSetNames(&job, marked ? mark_list.head : fe, marked ? mark_list.length : 1) : -1;
+          if (r == 0)
+            r = queueAddFs(&job, compress_name);
+
+          if (r == 0) {
+            if (marked)
+              fileListEmpty(&mark_list);
+            setDialogStep(DIALOG_STEP_NONE);
+          } else {
+            setDialogStep(DIALOG_STEP_NONE);
+            errorDialog(r);
+          }
         }
       } else if (ime_result == IME_DIALOG_RESULT_CANCELED) {
         setDialogStep(DIALOG_STEP_NONE);
