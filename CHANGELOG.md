@@ -1,3 +1,7 @@
+# VitaShelly 2.34
+
+- Fix freeze when moving the cursor over .vpk files: the preview read the whole package like a stream. The icon is now read directly from the ZIP directory (a few seeks)
+
 # VitaShelly 2.33
 
 - Image preview window on the right for JPEG/PNG/BMP: scaled picture, resolution, size, date. Large JPEGs are decoded scaled down. D-pad Right hides/shows it

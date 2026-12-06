@@ -28,7 +28,7 @@
 	<frame id="frame4">
 		<liveitem>
 			<text align="left" text-align="left" word-wrap="off" ellipsis="on">
-				<str size="18" color="#ffffff" shadow="on">v2.33 (glass UI)</str>
+				<str size="18" color="#ffffff" shadow="on">v2.34 (glass UI)</str>
 			</text>
 		</liveitem>
 	</frame>

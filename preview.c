@@ -14,14 +14,12 @@
 #include "preview.h"
 
 #include <setjmp.h>
+#include <zlib.h>
 #include <stdio.h>
 #include <jpeglib.h>
-#include <archive.h>
-#include <archive_entry.h>
 #include <vita2d.h>
 #include <strings.h>
 
-struct archive *open_archive(const char *filename);
 
 #define PREVIEW_DELAY_US (350 * 1000)
 #define PREVIEW_MAX_ICON (2 * 1024 * 1024)
@@ -31,34 +29,108 @@ static uint64_t key_since = 0;
 static int loaded = 0;
 static vita2d_texture *tex = NULL;
 
+static uint32_t rd32(const uint8_t *p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t)p[3] << 24); }
+static uint16_t rd16(const uint8_t *p) { return p[0] | (p[1] << 8); }
+
+// Reads sce_sys/icon0.png straight from the ZIP central directory: a few seeks, no
+// streaming through the (possibly huge) package like a generic archive reader would.
 static void *iconFromVpk(const char *vpk, int *size) {
-  struct archive *a = open_archive(vpk);
-  if (!a)
+  SceUID fd = sceIoOpen(vpk, SCE_O_RDONLY, 0);
+  if (fd < 0)
     return NULL;
 
-  void *data = NULL;
-  struct archive_entry *e;
-  while (archive_read_next_header(a, &e) == ARCHIVE_OK) {
-    const char *name = archive_entry_pathname(e);
-    if (name && strcasecmp(name, "sce_sys/icon0.png") == 0) {
-      int64_t sz = archive_entry_size(e);
-      if (sz > 0 && sz <= PREVIEW_MAX_ICON) {
-        data = malloc(sz);
-        if (data) {
-          if (archive_read_data(a, data, sz) == sz) {
-            *size = (int)sz;
-          } else {
-            free(data);
-            data = NULL;
+  void *result = NULL;
+  uint8_t *cd = NULL;
+  uint8_t *comp = NULL;
+
+  int64_t fsize = sceIoLseek(fd, 0, SCE_SEEK_END);
+  if (fsize < 22)
+    goto END;
+
+  uint8_t tail[65557 + 22];
+  int64_t tail_len = fsize < (int64_t)sizeof(tail) ? fsize : (int64_t)sizeof(tail);
+  sceIoLseek(fd, fsize - tail_len, SCE_SEEK_SET);
+  if (sceIoRead(fd, tail, tail_len) != tail_len)
+    goto END;
+
+  int64_t i;
+  for (i = tail_len - 22; i >= 0; i--)
+    if (rd32(tail + i) == 0x06054b50)
+      break;
+  if (i < 0)
+    goto END;
+
+  uint32_t cd_size = rd32(tail + i + 12), cd_off = rd32(tail + i + 16);
+  if (cd_off == 0xFFFFFFFFu || cd_size == 0 || cd_size > 16 * 1024 * 1024)
+    goto END; // zip64 or implausible
+
+  cd = malloc(cd_size);
+  if (!cd)
+    goto END;
+  sceIoLseek(fd, cd_off, SCE_SEEK_SET);
+  if (sceIoRead(fd, cd, cd_size) != (int)cd_size)
+    goto END;
+
+  uint32_t pos = 0;
+  while (pos + 46 <= cd_size && rd32(cd + pos) == 0x02014b50) {
+    uint16_t method = rd16(cd + pos + 10);
+    uint32_t csize = rd32(cd + pos + 20), usize = rd32(cd + pos + 24);
+    uint16_t nlen = rd16(cd + pos + 28), elen = rd16(cd + pos + 30), clen = rd16(cd + pos + 32);
+    uint32_t loff = rd32(cd + pos + 42);
+
+    if (pos + 46 + nlen > cd_size)
+      break;
+
+    if (nlen == 17 && strncasecmp((const char *)cd + pos + 46, "sce_sys/icon0.png", 17) == 0) {
+      if (usize == 0 || usize > PREVIEW_MAX_ICON || csize > PREVIEW_MAX_ICON || (method != 0 && method != 8))
+        break;
+
+      uint8_t lh[30];
+      sceIoLseek(fd, loff, SCE_SEEK_SET);
+      if (sceIoRead(fd, lh, 30) != 30 || rd32(lh) != 0x04034b50)
+        break;
+      sceIoLseek(fd, (int64_t)loff + 30 + rd16(lh + 26) + rd16(lh + 28), SCE_SEEK_SET);
+
+      comp = malloc(csize);
+      void *out = malloc(usize);
+      if (!comp || !out || sceIoRead(fd, comp, csize) != (int)csize) {
+        free(out);
+        break;
+      }
+
+      if (method == 0) {
+        memcpy(out, comp, usize < csize ? usize : csize);
+        result = out;
+        *size = usize;
+      } else {
+        z_stream z;
+        memset(&z, 0, sizeof(z));
+        if (inflateInit2(&z, -15) == Z_OK) {
+          z.next_in = comp;
+          z.avail_in = csize;
+          z.next_out = out;
+          z.avail_out = usize;
+          int zr = inflate(&z, Z_FINISH);
+          inflateEnd(&z);
+          if (zr == Z_STREAM_END) {
+            result = out;
+            *size = usize;
           }
         }
+        if (!result)
+          free(out);
       }
       break;
     }
+
+    pos += 46 + nlen + elen + clen;
   }
 
-  archive_read_free(a);
-  return data;
+END:
+  free(comp);
+  free(cd);
+  sceIoClose(fd);
+  return result;
 }
 
 static void loadPreview(const char *path, int is_folder) {
