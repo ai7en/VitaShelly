@@ -1,3 +1,8 @@
+# VitaShelly 2.42
+
+- More > "Web transfer (Wi-Fi)": starts a small HTTP server (port 8080) so you can browse ux0:/uma0:/imc0:/xmc0:, download and upload files from a browser on the same Wi-Fi (drag and drop, progress bars). The address contains a random secret token; a QR code of the address is shown on screen. Circle stops the server. Plain HTTP, local network only
+- Uploads are written to a .part file and renamed when complete, so an interrupted transfer never leaves a half-written file under the real name
+
 # VitaShelly 2.41
 
 - Info card for disc images (.iso, .cso, raw .bin/.img): volume label, platform (PSP/PS1), title, game ID, region, version, firmware, PSP icon; CSO shows the compression ratio

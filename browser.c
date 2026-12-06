@@ -22,6 +22,7 @@
 #include "preview.h"
 #include "queue.h"
 #include "reports.h"
+#include "webshare.h"
 #include "init.h"
 #include "io_process.h"
 #include "refresh.h"
@@ -1173,6 +1174,8 @@ int browserMain() {
     } else if (getPropertyDialogStatus() != PROPERTY_DIALOG_CLOSED) {
       propertyDialogCtrl();
       scroll_count = 0;
+    } else if (webshareActive()) {
+      webshareCtrl();
     } else if (reportActive()) {
       reportCtrl();
     } else if (getSettingsMenuStatus() != SETTINGS_MENU_CLOSED) {
@@ -1393,6 +1396,7 @@ int browserMain() {
     drawCoverPreview();
     drawQueueStatus();
     drawReport();
+    drawWebshare();
     drawSettingsMenu();
     drawContextMenu();
     drawAdhocDialog();

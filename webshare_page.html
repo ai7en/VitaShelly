@@ -1,0 +1,54 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VitaShelly</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font:15px system-ui,sans-serif;background:linear-gradient(135deg,#0d1b2a,#1b2a41 60%,#274060);color:#e8eef5;min-height:100vh}
+main{max-width:860px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:6px 0 12px;font-weight:600}
+.card{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:12px;margin-bottom:12px;backdrop-filter:blur(8px)}
+#path{word-break:break-all;color:#8fd0ff}#path a{color:#8fd0ff;text-decoration:none;cursor:pointer}
+.row{display:flex;align-items:center;gap:10px;padding:9px 8px;border-radius:8px;text-decoration:none;color:inherit}
+.row:hover{background:rgba(255,255,255,.1)}.row .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .s{color:#9fb3c8;font-size:13px}
+.dir .n{color:#8fd0ff}
+#drop{border:2px dashed rgba(255,255,255,.3);text-align:center;padding:18px;border-radius:12px;color:#9fb3c8}
+#drop.over{background:rgba(143,208,255,.15);border-color:#8fd0ff}
+button,label.b{background:#2d7dd2;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font:inherit}
+.bar{height:6px;background:rgba(255,255,255,.15);border-radius:3px;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;width:0;background:#8fd0ff}
+.up{margin:6px 0;font-size:13px}
+</style></head><body><main>
+<h1>VitaShelly &middot; file transfer</h1>
+<div class="card"><div id="path"></div></div>
+<div class="card" id="drop"><label class="b">Upload files<input id="f" type="file" multiple hidden></label> &nbsp;or drop them here
+<div id="ups"></div></div>
+<div class="card" id="list"></div>
+<script>
+var base=location.pathname.replace(/\/$/,'');var cur='';
+function q(p){return encodeURIComponent(p)}
+function fmt(n){if(n<1024)return n+' B';var u=['KB','MB','GB'],i=-1;do{n/=1024;i++}while(n>=1024&&i<2);return n.toFixed(1)+' '+u[i]}
+function esc(s){return s.replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function go(p){cur=p;var x=new XMLHttpRequest();x.open('GET',base+'/api/ls?p='+q(p));
+x.onload=function(){var d;try{d=JSON.parse(x.responseText)}catch(e){document.getElementById('list').textContent='Error';return}render(d)};
+x.onerror=function(){document.getElementById('list').textContent='Connection lost'};x.send()}
+function render(d){var pe=document.getElementById('path');pe.innerHTML='<a onclick="go(\'\')">Vita</a>';
+if(d.path){var parts=d.path.split('/'),acc='';parts.forEach(function(s,i){if(s==='')return;acc+=s+(i==0&&s.slice(-1)==':'?'/':'/');
+var t=acc;pe.innerHTML+=' / <a data-p="'+esc(t)+'">'+esc(s)+'</a>'});
+[].forEach.call(pe.querySelectorAll('a[data-p]'),function(a){a.onclick=function(){go(a.getAttribute('data-p'))}})}
+var h='';if(d.path){var up=d.path.replace(/\/$/,'');var i=up.lastIndexOf('/');var par=(i<0||up.slice(-1)===':')?'':up.slice(0,i+1);if(up.indexOf('/')<0)par='';
+h+='<a class="row dir" data-go="'+esc(par)+'"><span class="n">..</span></a>'}
+d.items.sort(function(a,b){return (b.d-a.d)||a.n.toLowerCase().localeCompare(b.n.toLowerCase())});
+d.items.forEach(function(it){var full=(d.path||'')+it.n;
+if(it.d)h+='<a class="row dir" data-go="'+esc(full+'/')+'"><span class="n">'+esc(it.n)+'/</span></a>';
+else h+='<a class="row" href="'+base+'/api/dl?p='+q(full)+'"><span class="n">'+esc(it.n)+'</span><span class="s">'+fmt(it.s)+'</span></a>'});
+if(d.trunc)h+='<div class="s">List truncated</div>';
+var l=document.getElementById('list');l.innerHTML=h||'Empty';
+[].forEach.call(l.querySelectorAll('[data-go]'),function(a){a.onclick=function(){go(a.getAttribute('data-go'))}})}
+function upload(files){if(!cur){alert('Open a folder first (ux0: etc.)');return}
+[].forEach.call(files,function(f){var el=document.createElement('div');el.className='up';el.innerHTML=esc(f.name)+'<div class="bar"><i></i></div>';document.getElementById('ups').appendChild(el);
+var x=new XMLHttpRequest();x.open('PUT',base+'/api/up?p='+q(cur)+'&n='+q(f.name));
+x.upload.onprogress=function(e){if(e.lengthComputable)el.querySelector('i').style.width=(100*e.loaded/e.total)+'%'};
+x.onload=function(){el.querySelector('i').style.width='100%';el.firstChild.textContent=f.name+(x.status==200?' - done':' - error '+x.status);go(cur)};
+x.onerror=function(){el.firstChild.textContent=f.name+' - failed'};x.send(f)})}
+document.getElementById('f').onchange=function(){upload(this.files);this.value=''};
+var dz=document.getElementById('drop');dz.ondragover=function(e){e.preventDefault();dz.classList.add('over')};
+dz.ondragleave=function(){dz.classList.remove('over')};dz.ondrop=function(e){e.preventDefault();dz.classList.remove('over');upload(e.dataTransfer.files)};
+go('');
+</script></main></body></html>

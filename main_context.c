@@ -35,6 +35,7 @@
 #include "extract_all.h"
 #include "queue.h"
 #include "reports.h"
+#include "webshare.h"
 #include "find.h"
 
 // External variables from main.c
@@ -167,6 +168,7 @@ enum MenuMoreEntrys {
   MENU_MORE_ENTRY_SPACE_USAGE,
   MENU_MORE_ENTRY_FIND_DUPLICATES,
   MENU_MORE_ENTRY_SMART_COLLECTIONS,
+  MENU_MORE_ENTRY_WEB_TRANSFER,
 };
 
 MenuEntry menu_more_entries[] = {
@@ -186,6 +188,7 @@ MenuEntry menu_more_entries[] = {
   { SPACE_USAGE,     14, 0, CTX_INVISIBLE },
   { FIND_DUPLICATES, 15, 0, CTX_INVISIBLE },
   { SMART_COLLECTIONS, 16, 0, CTX_INVISIBLE },
+  { WEB_TRANSFER,    17, 0, CTX_INVISIBLE },
 };
 
 #define N_MENU_MORE_ENTRIES (sizeof(menu_more_entries) / sizeof(MenuEntry))
@@ -691,6 +694,7 @@ void setContextMenuMoreVisibilities() {
       menu_more_entries[MENU_MORE_ENTRY_SPACE_USAGE].visibility = in_dir ? CTX_VISIBLE : CTX_INVISIBLE;
       menu_more_entries[MENU_MORE_ENTRY_FIND_DUPLICATES].visibility = in_dir ? CTX_VISIBLE : CTX_INVISIBLE;
       menu_more_entries[MENU_MORE_ENTRY_SMART_COLLECTIONS].visibility = !isInArchive() ? CTX_VISIBLE : CTX_INVISIBLE;
+      menu_more_entries[MENU_MORE_ENTRY_WEB_TRANSFER].visibility = CTX_VISIBLE;
     }
     menu_more_entries[MENU_MORE_ENTRY_EXTRACT_ALL].visibility = (is_file && getFileType(file_entry->name) == FILE_TYPE_ARCHIVE) ? CTX_VISIBLE : CTX_INVISIBLE;
     menu_more_entries[MENU_MORE_ENTRY_CHD_TO_BINCUE].visibility = (is_file && ext && strcasecmp(ext, ".chd") == 0) ? CTX_VISIBLE : CTX_INVISIBLE;
@@ -1325,6 +1329,10 @@ static int contextMenuMoreEnterCallback(int sel, void *context) {
 
     case MENU_MORE_ENTRY_SMART_COLLECTIONS:
       reportStartCollections();
+      break;
+
+    case MENU_MORE_ENTRY_WEB_TRANSFER:
+      webshareStart();
       break;
 
     case MENU_MORE_ENTRY_FIND_DUPLICATES:
