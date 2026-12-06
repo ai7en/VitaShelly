@@ -13,6 +13,13 @@ typedef struct {
   int chd_pack;
 } CsoArguments;
 
-int cso_thread(SceSize args_size, CsoArguments *args);
+#define CSO_MAX_JOBS 32
+
+typedef struct {
+  int count;
+  CsoArguments jobs[CSO_MAX_JOBS];
+} CsoBatch;
+
+int cso_thread(SceSize args_size, CsoBatch *batch);
 
 #endif

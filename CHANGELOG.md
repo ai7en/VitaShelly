@@ -1,3 +1,11 @@
+# VitaShelly 2.30
+
+- More > "Extract all here": unpacks any archive in the background with progress and cancel, without listing it first (for huge solid RAR/7z)
+- Archive listing that takes too long now explains what to do
+- CSO/CHD conversions work on all marked files at once, with one progress bar
+- Cover preview: icon0 of the focused game folder or .vpk (setting "Show cover preview")
+- Readable hints for common errors (no space, access denied, installer rejected package, ...)
+
 # VitaShelly 2.29
 
 - "Create LiveArea bubble" for PSP/PS1 game folders in ux0:pspemu/PSP/GAME (needs NoPspEmuDrm). Takes PARAM.SFO/ICON0 from EBOOT.PBP if sce_sys is missing, then promotes the folder

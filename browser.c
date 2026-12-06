@@ -19,6 +19,7 @@
 #include "main.h"
 #include "main_context.h"
 #include "browser.h"
+#include "preview.h"
 #include "init.h"
 #include "io_process.h"
 #include "refresh.h"
@@ -1360,6 +1361,7 @@ int browserMain() {
     }
 
     // Draw
+    drawCoverPreview();
     drawSettingsMenu();
     drawContextMenu();
     drawAdhocDialog();

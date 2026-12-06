@@ -83,9 +83,32 @@ void closeWaitDialog() {
   }
 }
 
+static const char *errorHint(int error) {
+  switch ((uint32_t)error) {
+    case 0x80FF0001: return "Listing this archive takes too long (solid RAR/7z?). Use More > Extract all here instead.";
+    case 0x80FF0002: return "The archive is password protected. Open it and enter the password.";
+    case 0x80FF0003: return "The archive is damaged or uses an unsupported format/volume layout.";
+    case 0x8001001C: return "Not enough free space on the target device.";
+    case 0x80010002: return "File or folder not found.";
+    case 0x8001000D: return "Access denied (protected location or read-only).";
+    case 0x80010011: return "The target already exists.";
+    case 0x8001000C: return "Out of memory.";
+    case 0x80101114: return "The package installer rejected this package. VitaShelly itself must be installed through its updater.";
+    default: return NULL;
+  }
+}
+
 void errorDialog(int error) {
   if (error < 0) {
-    initMessageDialog(SCE_MSG_DIALOG_BUTTON_TYPE_OK, language_container[ERROR], error);
+    const char *hint = errorHint(error);
+    if (hint) {
+      char head[128], text[512];
+      snprintf(head, sizeof(head), language_container[ERROR], error);
+      snprintf(text, sizeof(text), "%s\n\n%s", head, hint);
+      initMessageDialog(SCE_MSG_DIALOG_BUTTON_TYPE_OK, "%s", text);
+    } else {
+      initMessageDialog(SCE_MSG_DIALOG_BUTTON_TYPE_OK, language_container[ERROR], error);
+    }
     setDialogStep(DIALOG_STEP_ERROR);
   }
 }

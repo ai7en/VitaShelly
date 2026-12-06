@@ -32,6 +32,7 @@
 #include "pfs.h"
 #include "cso_process.h"
 #include "bubble.h"
+#include "extract_all.h"
 
 // External variables from main.c
 extern char last_installed_titleid[12];
@@ -157,6 +158,7 @@ enum MenuMoreEntrys {
   MENU_MORE_ENTRY_CHD_TO_BINCUE,
   MENU_MORE_ENTRY_PACK_CHD,
   MENU_MORE_ENTRY_CREATE_BUBBLE,
+  MENU_MORE_ENTRY_EXTRACT_ALL,
 };
 
 MenuEntry menu_more_entries[] = {
@@ -172,6 +174,7 @@ MenuEntry menu_more_entries[] = {
   { CHD_TO_BINCUE,   10, 0, CTX_INVISIBLE },
   { PACK_CHD,        11, 0, CTX_INVISIBLE },
   { CREATE_BUBBLE,   12, 0, CTX_INVISIBLE },
+  { EXTRACT_ALL,     13, 0, CTX_INVISIBLE },
 };
 
 #define N_MENU_MORE_ENTRIES (sizeof(menu_more_entries) / sizeof(MenuEntry))
@@ -672,6 +675,7 @@ void setContextMenuMoreVisibilities() {
       int in_game = file_entry->is_folder && !isInArchive() && strstr(file_list.path, "pspemu/PSP/GAME") != NULL;
       menu_more_entries[MENU_MORE_ENTRY_CREATE_BUBBLE].visibility = (in_game && checkFileExist(gp)) ? CTX_VISIBLE : CTX_INVISIBLE;
     }
+    menu_more_entries[MENU_MORE_ENTRY_EXTRACT_ALL].visibility = (is_file && getFileType(file_entry->name) == FILE_TYPE_ARCHIVE) ? CTX_VISIBLE : CTX_INVISIBLE;
     menu_more_entries[MENU_MORE_ENTRY_CHD_TO_BINCUE].visibility = (is_file && ext && strcasecmp(ext, ".chd") == 0) ? CTX_VISIBLE : CTX_INVISIBLE;
   }
 
@@ -1293,6 +1297,34 @@ static int contextMenuMoreEnterCallback(int sel, void *context) {
       break;
     }
 
+    case MENU_MORE_ENTRY_EXTRACT_ALL:
+    {
+      FileListEntry *file_entry = fileListGetNthEntry(&file_list, base_pos + rel_pos);
+      if (file_entry) {
+        static ExtractArguments ex_args;
+        memset(&ex_args, 0, sizeof(ex_args));
+        snprintf(ex_args.src, MAX_PATH_LENGTH, "%s%s", file_list.path, file_entry->name);
+        snprintf(ex_args.name, MAX_NAME_LENGTH, "%s", file_entry->name);
+        char *dot = strrchr(ex_args.name, '.');
+        if (dot)
+          *dot = '\0';
+        snprintf(ex_args.dst, MAX_PATH_LENGTH, "%s%s", file_list.path, ex_args.name);
+
+        if (checkFolderExist(ex_args.dst) || checkFileExist(ex_args.dst)) {
+          initMessageDialog(SCE_MSG_DIALOG_BUTTON_TYPE_OK, language_container[TARGET_EXISTS]);
+          setDialogStep(DIALOG_STEP_ERROR);
+        } else {
+          initMessageDialog(MESSAGE_DIALOG_PROGRESS_BAR, language_container[EXTRACTING]);
+          setDialogStep(DIALOG_STEP_COMPRESSING);
+
+          SceUID thid = sceKernelCreateThread("extract_all_thread", (SceKernelThreadEntry)extract_all_thread, 0x40, 0x100000, 0, 0, NULL);
+          if (thid >= 0)
+            sceKernelStartThread(thid, sizeof(ExtractArguments), &ex_args);
+        }
+      }
+      break;
+    }
+
     case MENU_MORE_ENTRY_CREATE_BUBBLE:
     {
       FileListEntry *file_entry = fileListGetNthEntry(&file_list, base_pos + rel_pos);
@@ -1318,38 +1350,71 @@ static int contextMenuMoreEnterCallback(int sel, void *context) {
     {
       FileListEntry *file_entry = fileListGetNthEntry(&file_list, base_pos + rel_pos);
       if (file_entry) {
-        static CsoArguments cso_args;
-        memset(&cso_args, 0, sizeof(cso_args));
-        cso_args.decompress = (sel == MENU_MORE_ENTRY_FROM_CSO);
-        cso_args.chd = (sel == MENU_MORE_ENTRY_CHD_TO_BINCUE);
-        cso_args.chd_pack = (sel == MENU_MORE_ENTRY_PACK_CHD);
+        static CsoBatch cso_batch;
+        memset(&cso_batch, 0, sizeof(cso_batch));
+        int skipped_exists = 0;
 
-        snprintf(cso_args.src, MAX_PATH_LENGTH, "%s%s", file_list.path, file_entry->name);
-
-        snprintf(cso_args.name, MAX_NAME_LENGTH, "%s", file_entry->name);
-        char *dot = strrchr(cso_args.name, '.');
-        if (dot)
-          *dot = '\0';
-        strncat(cso_args.name, cso_args.chd_pack ? ".chd" : (cso_args.chd ? ".bin" : (cso_args.decompress ? ".iso" : ".cso")), MAX_NAME_LENGTH - strlen(cso_args.name) - 1);
-        snprintf(cso_args.dst, MAX_PATH_LENGTH, "%s%s", file_list.path, cso_args.name);
-
-        if (cso_args.chd) {
-          snprintf(cso_args.cue, MAX_PATH_LENGTH, "%s", cso_args.dst);
-          char *cdot = strrchr(cso_args.cue, '.');
-          if (cdot)
-            strcpy(cdot, ".cue");
+        FileListEntry *it = file_entry;
+        int count = 1;
+        if (mark_list.length > 1 && fileListFindEntry(&mark_list, file_entry->name)) {
+          it = mark_list.head;
+          count = mark_list.length;
         }
 
-        if (checkFileExist(cso_args.dst) || (cso_args.chd && checkFileExist(cso_args.cue))) {
-          initMessageDialog(SCE_MSG_DIALOG_BUTTON_TYPE_OK, language_container[TARGET_EXISTS]);
-          setDialogStep(DIALOG_STEP_ERROR);
+        for (; count > 0 && it && cso_batch.count < CSO_MAX_JOBS; count--, it = it->next) {
+          // Extension must fit the chosen operation
+          const char *ext = strrchr(it->name, '.');
+          if (it->is_folder || !ext)
+            continue;
+          int ok = 0;
+          if (sel == MENU_MORE_ENTRY_TO_CSO) ok = !strcasecmp(ext, ".iso");
+          else if (sel == MENU_MORE_ENTRY_FROM_CSO) ok = !strcasecmp(ext, ".cso");
+          else if (sel == MENU_MORE_ENTRY_CHD_TO_BINCUE) ok = !strcasecmp(ext, ".chd");
+          else ok = !strcasecmp(ext, ".cue") || !strcasecmp(ext, ".iso");
+          if (!ok)
+            continue;
+
+          CsoArguments *ca = &cso_batch.jobs[cso_batch.count];
+          ca->decompress = (sel == MENU_MORE_ENTRY_FROM_CSO);
+          ca->chd = (sel == MENU_MORE_ENTRY_CHD_TO_BINCUE);
+          ca->chd_pack = (sel == MENU_MORE_ENTRY_PACK_CHD);
+
+          snprintf(ca->src, MAX_PATH_LENGTH, "%s%s", file_list.path, it->name);
+
+          snprintf(ca->name, MAX_NAME_LENGTH, "%s", it->name);
+          char *dot = strrchr(ca->name, '.');
+          if (dot)
+            *dot = '\0';
+          strncat(ca->name, ca->chd_pack ? ".chd" : (ca->chd ? ".bin" : (ca->decompress ? ".iso" : ".cso")), MAX_NAME_LENGTH - strlen(ca->name) - 1);
+          snprintf(ca->dst, MAX_PATH_LENGTH, "%s%s", file_list.path, ca->name);
+
+          if (ca->chd) {
+            snprintf(ca->cue, MAX_PATH_LENGTH, "%s", ca->dst);
+            char *cdot = strrchr(ca->cue, '.');
+            if (cdot)
+              strcpy(cdot, ".cue");
+          }
+
+          if (checkFileExist(ca->dst) || (ca->chd && checkFileExist(ca->cue))) {
+            skipped_exists++;
+            continue;
+          }
+
+          cso_batch.count++;
+        }
+
+        if (cso_batch.count == 0) {
+          if (skipped_exists) {
+            initMessageDialog(SCE_MSG_DIALOG_BUTTON_TYPE_OK, language_container[TARGET_EXISTS]);
+            setDialogStep(DIALOG_STEP_ERROR);
+          }
         } else {
           initMessageDialog(MESSAGE_DIALOG_PROGRESS_BAR, language_container[COMPRESSING]);
           setDialogStep(DIALOG_STEP_COMPRESSING);
 
           SceUID thid = sceKernelCreateThread("cso_thread", (SceKernelThreadEntry)cso_thread, 0x40, 0x100000, 0, 0, NULL);
           if (thid >= 0)
-            sceKernelStartThread(thid, sizeof(CsoArguments), &cso_args);
+            sceKernelStartThread(thid, sizeof(CsoBatch), &cso_batch);
         }
       }
 

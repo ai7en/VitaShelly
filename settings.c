@@ -80,6 +80,7 @@ static ConfigEntry settings_entries[] = {
   { "ENABLE_TOUCH",       CONFIG_TYPE_BOOLEAN, (int *)&vitashell_config.enable_touch },
   { "UI_STYLE",           CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.ui_style },
   { "ACCENT_PALETTE",     CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.accent_palette },
+  { "SHOW_PREVIEW",       CONFIG_TYPE_BOOLEAN, (int *)&vitashell_config.show_preview },
   { "COMPRESSION_LEVEL",  CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.compression_level },
 };
 
@@ -91,6 +92,7 @@ SettingsMenuOption main_settings[] = {
 
   { VITASHELL_SETTINGS_ACCENT_PALETTE,  SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     palette_options, 7, &vitashell_config.accent_palette },
+  { VITASHELL_SETTINGS_SHOW_PREVIEW,    SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.show_preview },
   { VITASHELL_SETTINGS_COMPRESSION_LEVEL, SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     compression_options, 3, &vitashell_config.compression_level },
   { VITASHELL_SETTINGS_FONT_SIZE,       SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
@@ -143,6 +145,7 @@ void loadSettingsConfig() {
   // Disable automatic updates by default (disable_autoupdate = 1)
   vitashell_config.disable_autoupdate = 1;
   vitashell_config.compression_level = 1;
+  vitashell_config.show_preview = 1;
   // Set default font size to Normal (1)
   vitashell_config.font_size = 1;
   // Enable touch by default (enable_touch = 1)

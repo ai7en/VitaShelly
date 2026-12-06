@@ -23,6 +23,7 @@
 #include "file.h"
 #include "utils.h"
 #include "elf.h"
+#include "extract_all.h"
 
 #include <psp2/kernel/processmgr.h>
 
@@ -67,12 +68,15 @@ static int file_open(struct archive *a, void *client_data) {
 
 // Listing a solid RAR/7z means decompressing everything; give up instead of freezing the UI
 static uint64_t list_deadline = 0;
+static int list_timed_out = 0;
 #define LIST_TIMEOUT_US (20 * 1000 * 1000)
 
 static ssize_t file_read(struct archive *a, void *client_data, const void **buff) {
   struct archive_data *archive_data = client_data;
-  if (list_deadline && sceKernelGetProcessTimeWide() > list_deadline)
+  if (list_deadline && sceKernelGetProcessTimeWide() > list_deadline) {
+    list_timed_out = 1;
     return -1;
+  }
   *buff = archive_data->buffer;
   return sceIoRead(archive_data->fd, archive_data->buffer, archive_data->block_size);
 }
@@ -911,11 +915,12 @@ int archiveOpen(const char *file) {
   strcpy(archive_file, file);
 
   // Open archive file
+  list_timed_out = 0;
   list_deadline = sceKernelGetProcessTimeWide() + LIST_TIMEOUT_US;
   struct archive *archive = open_archive(file);
   if (!archive) {
     list_deadline = 0;
-    return -1;
+    return list_timed_out ? ERR_ARCHIVE_TIMEOUT : -1;
   }
   
   // Need password?
@@ -939,7 +944,7 @@ int archiveOpen(const char *file) {
     if (res != ARCHIVE_OK) {
       list_deadline = 0;
       archive_read_free(archive);
-      return -1;
+      return list_timed_out ? ERR_ARCHIVE_TIMEOUT : -1;
     }
     
     // // Need password?
