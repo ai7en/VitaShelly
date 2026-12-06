@@ -21,6 +21,7 @@
 #include "browser.h"
 #include "preview.h"
 #include "queue.h"
+#include "reports.h"
 #include "init.h"
 #include "io_process.h"
 #include "refresh.h"
@@ -1172,6 +1173,8 @@ int browserMain() {
     } else if (getPropertyDialogStatus() != PROPERTY_DIALOG_CLOSED) {
       propertyDialogCtrl();
       scroll_count = 0;
+    } else if (reportActive()) {
+      reportCtrl();
     } else if (getSettingsMenuStatus() != SETTINGS_MENU_CLOSED) {
       settingsMenuCtrl();
     } else if (getContextMenuMode() != CONTEXT_MENU_CLOSED) {
@@ -1389,6 +1392,7 @@ int browserMain() {
     // Draw
     drawCoverPreview();
     drawQueueStatus();
+    drawReport();
     drawSettingsMenu();
     drawContextMenu();
     drawAdhocDialog();

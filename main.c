@@ -24,6 +24,7 @@
 #include "refresh.h"
 #include "queue.h"
 #include "find.h"
+#include "reports.h"
 #include "logger.h"
 #include "makezip.h"
 #include "package_installer.h"
@@ -660,6 +661,19 @@ int dialogSteps() {
       break;
     }
     
+    case DIALOG_STEP_DUP_DELETE_QUESTION:
+    {
+      if (msg_result == MESSAGE_DIALOG_RESULT_YES) {
+        if (reportDeleteMarked())
+          refresh = REFRESH_MODE_NORMAL;
+        setDialogStep(DIALOG_STEP_NONE);
+      } else if (msg_result == MESSAGE_DIALOG_RESULT_NO) {
+        setDialogStep(DIALOG_STEP_NONE);
+      }
+
+      break;
+    }
+
     case DIALOG_STEP_DELETE_QUESTION:
     {
       if (msg_result == MESSAGE_DIALOG_RESULT_YES) {

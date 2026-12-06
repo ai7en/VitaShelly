@@ -1,3 +1,8 @@
+# VitaShelly 2.40
+
+- More > "Space usage of this folder": sizes of everything in the folder as sorted bars, Cross drills into a folder, Circle goes back
+- More > "Find duplicate files here": scans the tree, groups identical files (full SHA-1 up to 8 MB, size + 3 sampled blocks for bigger ones), mark copies and delete them; at least one copy of each group always stays
+
 # VitaShelly 2.39
 
 - Info cards on the right: game folders (also PSP/PS1 folders with EBOOT.PBP), VPK and PBP packages (title, ID, version, type, file count), .sfo files, ZIP archives (file count, unpacked size, top-level names) and text files (first lines)

@@ -34,6 +34,7 @@
 #include "bubble.h"
 #include "extract_all.h"
 #include "queue.h"
+#include "reports.h"
 #include "find.h"
 
 // External variables from main.c
@@ -163,6 +164,8 @@ enum MenuMoreEntrys {
   MENU_MORE_ENTRY_PACK_CHD,
   MENU_MORE_ENTRY_CREATE_BUBBLE,
   MENU_MORE_ENTRY_EXTRACT_ALL,
+  MENU_MORE_ENTRY_SPACE_USAGE,
+  MENU_MORE_ENTRY_FIND_DUPLICATES,
 };
 
 MenuEntry menu_more_entries[] = {
@@ -179,6 +182,8 @@ MenuEntry menu_more_entries[] = {
   { PACK_CHD,        11, 0, CTX_INVISIBLE },
   { CREATE_BUBBLE,   12, 0, CTX_INVISIBLE },
   { EXTRACT_ALL,     13, 0, CTX_INVISIBLE },
+  { SPACE_USAGE,     14, 0, CTX_INVISIBLE },
+  { FIND_DUPLICATES, 15, 0, CTX_INVISIBLE },
 };
 
 #define N_MENU_MORE_ENTRIES (sizeof(menu_more_entries) / sizeof(MenuEntry))
@@ -678,6 +683,11 @@ void setContextMenuMoreVisibilities() {
       snprintf(gp, sizeof(gp), "%s%s/EBOOT.PBP", file_list.path, file_entry->name);
       int in_game = file_entry->is_folder && !isInArchive() && strstr(file_list.path, "pspemu/PSP/GAME") != NULL;
       menu_more_entries[MENU_MORE_ENTRY_CREATE_BUBBLE].visibility = (in_game && checkFileExist(gp)) ? CTX_VISIBLE : CTX_INVISIBLE;
+    }
+    {
+      int in_dir = !isInArchive() && strchr(file_list.path, ':') != NULL;
+      menu_more_entries[MENU_MORE_ENTRY_SPACE_USAGE].visibility = in_dir ? CTX_VISIBLE : CTX_INVISIBLE;
+      menu_more_entries[MENU_MORE_ENTRY_FIND_DUPLICATES].visibility = in_dir ? CTX_VISIBLE : CTX_INVISIBLE;
     }
     menu_more_entries[MENU_MORE_ENTRY_EXTRACT_ALL].visibility = (is_file && getFileType(file_entry->name) == FILE_TYPE_ARCHIVE) ? CTX_VISIBLE : CTX_INVISIBLE;
     menu_more_entries[MENU_MORE_ENTRY_CHD_TO_BINCUE].visibility = (is_file && ext && strcasecmp(ext, ".chd") == 0) ? CTX_VISIBLE : CTX_INVISIBLE;
@@ -1305,6 +1315,14 @@ static int contextMenuMoreEnterCallback(int sel, void *context) {
 
       break;
     }
+
+    case MENU_MORE_ENTRY_SPACE_USAGE:
+      reportStartUsage(file_list.path);
+      break;
+
+    case MENU_MORE_ENTRY_FIND_DUPLICATES:
+      reportStartDuplicates(file_list.path);
+      break;
 
     case MENU_MORE_ENTRY_EXTRACT_ALL:
     {
