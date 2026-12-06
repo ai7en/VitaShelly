@@ -20,6 +20,6 @@ typedef struct {
   CsoArguments jobs[CSO_MAX_JOBS];
 } CsoBatch;
 
-int cso_thread(SceSize args_size, CsoBatch *batch);
+int cso_run(CsoBatch *batch, char *name, int name_size);
 
 #endif

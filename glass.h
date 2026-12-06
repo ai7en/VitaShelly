@@ -52,6 +52,8 @@ void glassSetStyle(int style);
 int glassGetStyle();
 void glassSetPalette(int palette);
 int glassGetPalette();
+void glassSetOpacity(int level);
+int glassGetOpacity();
 const char *glassPaletteName(int palette);
 int glassPaletteCount();
 const char *glassStyleName(int style);

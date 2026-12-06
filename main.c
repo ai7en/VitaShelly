@@ -22,6 +22,7 @@
 #include "init.h"
 #include "io_process.h"
 #include "refresh.h"
+#include "queue.h"
 #include "makezip.h"
 #include "package_installer.h"
 #include "network_update.h"
@@ -209,12 +210,8 @@ void drawShellInfo(const char *path) {
   drawGlassPanel(SHELL_PANEL_X, SHELL_HEADER_Y, SHELL_PANEL_WIDTH, SHELL_HEADER_HEIGHT, 22.0f);
 
   // Title
-  char version[8];
-  sprintf(version, "%d.%02d", VITASHELL_VERSION_MAJOR, VITASHELL_VERSION_MINOR);
-  // Fix: don't truncate if minor version has trailing zero (like 2.10)
-  if (version[strlen(version)-1] == '0' && version[strlen(version)-2] != '.') {
-    version[strlen(version)-1] = '\0';
-  }
+  char version[16];
+  snprintf(version, sizeof(version), "%d.%02d", VITASHELL_VERSION_MAJOR, VITASHELL_VERSION_MINOR);
 
   pgf_draw_textf(SHELL_MARGIN_X, SHELL_MARGIN_Y, TITLE_COLOR, "VitaShelly %s", version);
 
@@ -346,6 +343,24 @@ void initUsb() {
 
 int dialogSteps() {
   int refresh = REFRESH_MODE_NONE;
+
+  // Results of background jobs (conversion, extraction)
+  if (getDialogStep() == DIALOG_STEP_NONE) {
+    char qname[MAX_NAME_LENGTH];
+    int qerror = 0;
+    if (queuePoll(qname, sizeof(qname), &qerror)) {
+      if (qerror < 0) {
+        errorDialog(qerror);
+      } else if (qname[0]) {
+        setFocusName(qname);
+        refresh = REFRESH_MODE_SETFOCUS;
+      }
+    }
+  }
+
+  // Cancel the whole queue: L + R + SELECT
+  if (current_pad[PAD_LTRIGGER] && current_pad[PAD_RTRIGGER] && pressed_pad[PAD_SELECT])
+    queueCancelAll();
 
   int msg_result = updateMessageDialog();
   int netcheck_result = updateNetCheckDialog();

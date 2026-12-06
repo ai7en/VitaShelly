@@ -367,8 +367,22 @@ void drawFocusCapsule(float x, float y, float w, float h) {
   drawRoundedBorder(x, y, w, h, r, glassFocusBorder());
 }
 
+static int glass_opacity = 1;
+static void applyColors(const GlassStyle *s);
+
+void glassSetOpacity(int level) {
+  if (level < 0 || level > 2)
+    level = 1;
+  glass_opacity = level;
+  applyColors(&glass_styles[glass_style]);
+}
+
+int glassGetOpacity() {
+  return glass_opacity;
+}
+
 void drawGlassBackground() {
-  if (glass_bg) {
+  if (glass_bg && !vitashell_config.flat_background) {
     vita2d_draw_texture_scale(glass_bg, 0.0f, 0.0f,
                               (float)SCREEN_WIDTH / GLASS_BG_WIDTH, (float)SCREEN_HEIGHT / GLASS_BG_HEIGHT);
   } else {
@@ -503,7 +517,15 @@ static void applyColors(const GlassStyle *s) {
   ACCENT_COLOR = accent;
   GLASS_TEXT_COLOR = text;
   GLASS_TEXT_DIM_COLOR = text_dim;
-  GLASS_FILL_COLOR = makeColor(s->glass, s->glass_alpha);
+  {
+    // Panel opacity: 0 = transparent, 1 = normal, 2 = dense
+    int a = s->glass_alpha;
+    if (glass_opacity == 0)
+      a = a * 6 / 10;
+    else if (glass_opacity == 2)
+      a = a + (255 - a) * 55 / 100;
+    GLASS_FILL_COLOR = makeColor(s->glass, a);
+  }
   GLASS_BORDER_COLOR = makeColor(s->border, s->border_alpha);
   GLASS_SHADOW_COLOR = RGBA8(0, 0, 0, s->shadow_alpha / 3);
   GLASS_DIM_COLOR = makeColor(s->dim, s->dim_alpha);
@@ -622,6 +644,7 @@ void glassInit(int style) {
       ring_tex[i] = createRoundedTexture(glass_radii[i], 1);
   }
 
+  glass_opacity = vitashell_config.glass_opacity;
   glassSetStyle(style);
   glassSetPalette(vitashell_config.accent_palette);
 }

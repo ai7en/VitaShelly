@@ -33,6 +33,7 @@
 #include "cso_process.h"
 #include "bubble.h"
 #include "extract_all.h"
+#include "queue.h"
 
 // External variables from main.c
 extern char last_installed_titleid[12];
@@ -1314,12 +1315,9 @@ static int contextMenuMoreEnterCallback(int sel, void *context) {
           initMessageDialog(SCE_MSG_DIALOG_BUTTON_TYPE_OK, language_container[TARGET_EXISTS]);
           setDialogStep(DIALOG_STEP_ERROR);
         } else {
-          initMessageDialog(MESSAGE_DIALOG_PROGRESS_BAR, language_container[EXTRACTING]);
-          setDialogStep(DIALOG_STEP_COMPRESSING);
-
-          SceUID thid = sceKernelCreateThread("extract_all_thread", (SceKernelThreadEntry)extract_all_thread, 0x40, 0x100000, 0, 0, NULL);
-          if (thid >= 0)
-            sceKernelStartThread(thid, sizeof(ExtractArguments), &ex_args);
+          int qr = queueAddExtract(&ex_args, ex_args.name);
+          if (qr < 0)
+            errorDialog(qr);
         }
       }
       break;
@@ -1409,12 +1407,16 @@ static int contextMenuMoreEnterCallback(int sel, void *context) {
             setDialogStep(DIALOG_STEP_ERROR);
           }
         } else {
-          initMessageDialog(MESSAGE_DIALOG_PROGRESS_BAR, language_container[COMPRESSING]);
-          setDialogStep(DIALOG_STEP_COMPRESSING);
-
-          SceUID thid = sceKernelCreateThread("cso_thread", (SceKernelThreadEntry)cso_thread, 0x40, 0x100000, 0, 0, NULL);
-          if (thid >= 0)
-            sceKernelStartThread(thid, sizeof(CsoBatch), &cso_batch);
+          char label[48];
+          snprintf(label, sizeof(label), "%s%s", cso_batch.jobs[0].name, cso_batch.count > 1 ? " +" : "");
+          if (cso_batch.count > 1) {
+            char more[8];
+            snprintf(more, sizeof(more), "%d", cso_batch.count - 1);
+            strncat(label, more, sizeof(label) - strlen(label) - 1);
+          }
+          int qr = queueAddCso(&cso_batch, label);
+          if (qr < 0)
+            errorDialog(qr);
         }
       }
 

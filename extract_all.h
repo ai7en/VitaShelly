@@ -14,6 +14,6 @@ typedef struct {
 #define ERR_ARCHIVE_ENCRYPTED ((int)0x80FF0002)
 #define ERR_ARCHIVE_READ      ((int)0x80FF0003)
 
-int extract_all_thread(SceSize args_size, ExtractArguments *args);
+int extract_run(ExtractArguments *args, char *name, int name_size);
 
 #endif

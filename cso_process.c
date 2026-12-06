@@ -13,18 +13,19 @@
 #include "file.h"
 #include "utils.h"
 #include "settings.h"
+#include "queue.h"
 
 static uint64_t batch_base = 0;
 static uint64_t batch_total = 1;
 
 static int csoProgress(uint64_t done, uint64_t total, void *user) {
-  SetProgress(batch_base + done, batch_total);
-  return cancelHandler();
+  queueSetProgress(batch_base + done, batch_total);
+  return queueCancelled();
 }
 
 static int chdProgress(uint64_t done, uint64_t total, void *user) {
-  SetProgress(batch_base + done * 2352, batch_total);
-  return cancelHandler();
+  queueSetProgress(batch_base + done * 2352, batch_total);
+  return queueCancelled();
 }
 
 // Progress units and free space needed for one job; returns <0 on error
@@ -81,60 +82,35 @@ static int runJob(const CsoArguments *a) {
   return csoCompress(a->src, a->dst, getCompressionLevel(), csoProgress, NULL);
 }
 
-int cso_thread(SceSize args_size, CsoBatch *batch) {
-  SceUID thid = -1;
+// Runs all jobs of a batch. Returns 1 on success (*name = last result), 0 if cancelled, <0 on error.
+int cso_run(CsoBatch *batch, char *name, int name_size) {
   uint64_t units[CSO_MAX_JOBS];
-
-  powerLock();
-
-  sceMsgDialogProgressBarSetValue(SCE_MSG_DIALOG_PROGRESSBAR_TARGET_BAR_DEFAULT, 0);
-  sceKernelDelayThread(DIALOG_WAIT);
-
   uint64_t total = 0, needed_total = 0;
   int i;
+
   for (i = 0; i < batch->count; i++) {
     uint64_t needed = 0;
     int r = jobSize(&batch->jobs[i], &units[i], &needed);
-    if (r < 0) {
-      closeWaitDialog();
-      setDialogStep(DIALOG_STEP_CANCELED);
-      errorDialog(r);
-      goto EXIT;
-    }
+    if (r < 0)
+      return r;
     total += units[i];
     needed_total += needed;
   }
 
-  if (checkMemoryCardFreeSpace(batch->jobs[0].dst, needed_total))
-    goto EXIT;
+  int space = queueHasSpace(batch->jobs[0].dst, needed_total);
+  if (space < 0)
+    return space;
 
   batch_base = 0;
   batch_total = total ? total : 1;
-  thid = createStartUpdateThread(batch_total, 1);
 
   for (i = 0; i < batch->count; i++) {
     int res = runJob(&batch->jobs[i]);
-    if (res <= 0) {
-      closeWaitDialog();
-      setDialogStep(DIALOG_STEP_CANCELED);
-      errorDialog(res);
-      goto EXIT;
-    }
+    if (res <= 0)
+      return res;
     batch_base += units[i];
   }
 
-  sceMsgDialogProgressBarSetValue(SCE_MSG_DIALOG_PROGRESSBAR_TARGET_BAR_DEFAULT, 100);
-  sceKernelDelayThread(COUNTUP_WAIT);
-  sceMsgDialogClose();
-
-  setCompressName(batch->jobs[batch->count - 1].name);
-  setDialogStep(DIALOG_STEP_COMPRESSED);
-
-EXIT:
-  if (thid >= 0)
-    sceKernelWaitThreadEnd(thid, NULL, NULL);
-
-  powerUnlock();
-
-  return sceKernelExitDeleteThread(0);
+  snprintf(name, name_size, "%s", batch->jobs[batch->count - 1].name);
+  return 1;
 }

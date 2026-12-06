@@ -38,6 +38,13 @@ int qr_used = 0; // QR functionality always available - no usage restrictions
 
 static volatile int auto_close_timer = 0;
 
+static void showAbout() {
+  char version[16];
+  snprintf(version, sizeof(version), "%d.%02d", VITASHELL_VERSION_MAJOR, VITASHELL_VERSION_MINOR);
+  closeSettingsMenu();
+  infoDialog("VitaShelly v%s\nBuilt %s %s\nTitle ID: %s\nData folder: ux0:VitaShelly/\nBased on VitaShell by TheOfficialFloW", version, __DATE__, __TIME__, VITASHELL_TITLEID);
+}
+
 static void checkUpdates() {
   // Close menu immediately
   closeSettingsMenu();
@@ -80,9 +87,13 @@ static ConfigEntry settings_entries[] = {
   { "ENABLE_TOUCH",       CONFIG_TYPE_BOOLEAN, (int *)&vitashell_config.enable_touch },
   { "UI_STYLE",           CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.ui_style },
   { "ACCENT_PALETTE",     CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.accent_palette },
+  { "GLASS_OPACITY",      CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.glass_opacity },
+  { "FLAT_BACKGROUND",    CONFIG_TYPE_BOOLEAN, (int *)&vitashell_config.flat_background },
   { "SHOW_PREVIEW",       CONFIG_TYPE_BOOLEAN, (int *)&vitashell_config.show_preview },
   { "COMPRESSION_LEVEL",  CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.compression_level },
 };
+
+static char *opacity_options[] = { "Transparent", "Normal", "Dense" };
 
 SettingsMenuOption main_settings[] = {
   // { VITASHELL_SETTINGS_LANGUAGE,     SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
@@ -92,6 +103,9 @@ SettingsMenuOption main_settings[] = {
 
   { VITASHELL_SETTINGS_ACCENT_PALETTE,  SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     palette_options, 7, &vitashell_config.accent_palette },
+  { VITASHELL_SETTINGS_GLASS_OPACITY,   SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
+    opacity_options, 3, &vitashell_config.glass_opacity },
+  { VITASHELL_SETTINGS_FLAT_BACKGROUND, SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.flat_background },
   { VITASHELL_SETTINGS_SHOW_PREVIEW,    SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.show_preview },
   { VITASHELL_SETTINGS_COMPRESSION_LEVEL, SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     compression_options, 3, &vitashell_config.compression_level },
@@ -109,6 +123,7 @@ SettingsMenuOption main_settings[] = {
   { VITASHELL_SETTINGS_AUDIO_REPEAT,    SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     repeat_options, 4, &vitashell_config.audio_repeat },
   { VITASHELL_SETTINGS_NO_AUTO_UPDATE,  SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.disable_autoupdate },
+  { VITASHELL_SETTINGS_ABOUT,           SETTINGS_OPTION_TYPE_CALLBACK, (void *)showAbout, NULL, 0, NULL, 0, NULL },
   { VITASHELL_SETTINGS_CHECK_UPDATES,   SETTINGS_OPTION_TYPE_CALLBACK, (void *)checkUpdates, NULL, 0, NULL, 0, NULL },
   { VITASHELL_SETTINGS_BATTERY_INFO, SETTINGS_OPTION_TYPE_CALLBACK, (void *)showBatteryInfo, NULL, 0, NULL, 0, NULL },
 
@@ -146,6 +161,7 @@ void loadSettingsConfig() {
   vitashell_config.disable_autoupdate = 1;
   vitashell_config.compression_level = 1;
   vitashell_config.show_preview = 1;
+  vitashell_config.glass_opacity = 1;
   // Set default font size to Normal (1)
   vitashell_config.font_size = 1;
   // Enable touch by default (enable_touch = 1)
@@ -155,6 +171,9 @@ void loadSettingsConfig() {
 
   if (vitashell_config.accent_palette < 0 || vitashell_config.accent_palette >= glassPaletteCount())
     vitashell_config.accent_palette = 0;
+
+  if (vitashell_config.glass_opacity < 0 || vitashell_config.glass_opacity > 2)
+    vitashell_config.glass_opacity = 1;
 
   if (vitashell_config.compression_level < 0 || vitashell_config.compression_level > 2)
     vitashell_config.compression_level = 1;
@@ -401,6 +420,8 @@ void drawSettingsMenu() {
   // Apply the style selected in the menu right away
   if (glassGetStyle() != vitashell_config.ui_style)
     glassSetStyle(vitashell_config.ui_style);
+  if (glassGetOpacity() != vitashell_config.glass_opacity)
+    glassSetOpacity(vitashell_config.glass_opacity);
   if (glassGetPalette() != vitashell_config.accent_palette)
     glassSetPalette(vitashell_config.accent_palette);
 

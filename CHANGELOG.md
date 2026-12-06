@@ -1,3 +1,9 @@
+# VitaShelly 2.31
+
+- Background queue: CSO/CHD conversions and "Extract all" run in a worker thread, several can be queued, you keep browsing. Progress capsule in the header; cancel everything with L+R+SELECT
+- Settings: panel opacity (Transparent/Normal/Dense), flat background switch, "About VitaShelly" (version, build time, title ID)
+- The header shows the full version (2.30 was printed as 2.3)
+
 # VitaShelly 2.30
 
 - More > "Extract all here": unpacks any archive in the background with progress and cancel, without listing it first (for huge solid RAR/7z)

@@ -11,12 +11,12 @@
 #include "archive.h"
 #include "file.h"
 #include "utils.h"
+#include "queue.h"
 
 #include <archive.h>
 #include <archive_entry.h>
 
 struct archive *open_archive(const char *filename);
-void setCompressName(const char *name);
 
 static void makeDirs(const char *path) {
   char tmp[MAX_PATH_LENGTH];
@@ -137,9 +137,9 @@ static int extractAll(ExtractArguments *args, uint64_t total) {
       int64_t used = archive_filter_bytes(a, -1);
       if (used < 0)
         used = 0;
-      SetProgress((uint64_t)used > total ? total : (uint64_t)used, total);
+      queueSetProgress((uint64_t)used > total ? total : (uint64_t)used, total);
 
-      if (cancelHandler()) {
+      if (queueCancelled()) {
         ret = 0;
         break;
       }
@@ -155,45 +155,19 @@ static int extractAll(ExtractArguments *args, uint64_t total) {
   return ret;
 }
 
-int extract_all_thread(SceSize args_size, ExtractArguments *args) {
-  SceUID thid = -1;
-
-  powerLock();
-
-  sceMsgDialogProgressBarSetValue(SCE_MSG_DIALOG_PROGRESSBAR_TARGET_BAR_DEFAULT, 0);
-  sceKernelDelayThread(DIALOG_WAIT);
-
+int extract_run(ExtractArguments *args, char *name, int name_size) {
   SceIoStat st;
   memset(&st, 0, sizeof(st));
   sceIoGetstat(args->src, &st);
   uint64_t total = st.st_size ? (uint64_t)st.st_size : 1;
 
   // Compressed size is a lower bound of what will be written
-  if (checkMemoryCardFreeSpace(args->dst, total))
-    goto EXIT;
-
-  thid = createStartUpdateThread(total, 1);
+  int space = queueHasSpace(args->dst, total);
+  if (space < 0)
+    return space;
 
   int res = extractAll(args, total);
-  if (res <= 0) {
-    closeWaitDialog();
-    setDialogStep(DIALOG_STEP_CANCELED);
-    errorDialog(res);
-    goto EXIT;
-  }
-
-  sceMsgDialogProgressBarSetValue(SCE_MSG_DIALOG_PROGRESSBAR_TARGET_BAR_DEFAULT, 100);
-  sceKernelDelayThread(COUNTUP_WAIT);
-  sceMsgDialogClose();
-
-  setCompressName(args->name);
-  setDialogStep(DIALOG_STEP_COMPRESSED);
-
-EXIT:
-  if (thid >= 0)
-    sceKernelWaitThreadEnd(thid, NULL, NULL);
-
-  powerUnlock();
-
-  return sceKernelExitDeleteThread(0);
+  if (res > 0)
+    snprintf(name, name_size, "%s", args->name);
+  return res;
 }
