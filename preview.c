@@ -372,6 +372,8 @@ static void drawImageWindow(void) {
     return; // still waiting for the cursor to rest
 
   const float x = 520.0f, y = 94.0f, w = 420.0f, h = 368.0f;
+  // Opaque backing so size/date columns of the list do not show through the text
+  drawRoundedRect(x, y, w, h, 22.0f, RGBA8(10, 12, 30, 255));
   drawGlassModalPanel(x, y, w, h, 22.0f);
 
   // Image box

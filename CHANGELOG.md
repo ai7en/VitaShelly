@@ -1,3 +1,7 @@
+# VitaShelly 2.37
+
+- Image preview window has an opaque backing, the list columns no longer show through its text
+
 # VitaShelly 2.36
 
 - Image preview window is about 1.4x larger (420x368, picture area 396x240)
