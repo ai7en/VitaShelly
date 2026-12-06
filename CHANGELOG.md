@@ -1,3 +1,7 @@
+# VitaShelly 2.38
+
+- Image preview window is translucent glass again (the opaque backing from 2.37 is reverted)
+
 # VitaShelly 2.37
 
 - Image preview window has an opaque backing, the list columns no longer show through its text
