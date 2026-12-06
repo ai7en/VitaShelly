@@ -4,6 +4,8 @@
   GPLv3, see LICENSE.
 */
 
+#define _GNU_SOURCE
+#include <string.h>
 #include "main.h"
 #include "disc.h"
 #include "sfo.h"
