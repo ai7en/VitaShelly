@@ -17,6 +17,7 @@
 */
 
 #include "main.h"
+#include "logger.h"
 #include "init.h"
 #include "file.h"
 #include "message_dialog.h"
@@ -25,6 +26,7 @@
 #include "glass.h"
 #include "language.h"
 #include "utils.h"
+#include "logger.h"
 #include "bm.h"
 
 SceCtrlData pad;
@@ -101,6 +103,7 @@ static const char *errorHint(int error) {
 void errorDialog(int error) {
   if (error < 0) {
     const char *hint = errorHint(error);
+    vsLog("ERROR 0x%08X%s%s", error, hint ? " - " : "", hint ? hint : "");
     if (hint) {
       char head[128], text[512];
       snprintf(head, sizeof(head), language_container[ERROR], error);

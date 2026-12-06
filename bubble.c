@@ -3,6 +3,7 @@
 #include "utils.h"
 #include "package_installer.h"
 #include "bubble.h"
+#include "logger.h"
 
 // Layout of the PBP header: "\0PBP", version, then 8 section offsets
 // (PARAM.SFO, ICON0.PNG, ICON1.PMF, PIC0.PNG, PIC1.PNG, SND0.AT3, DATA.PSP, DATA.PSAR)
@@ -60,5 +61,7 @@ int createPspBubble(const char *game_dir) {
   if (!checkFileExist(path))
     extractPbpSection(pbp, 1, path); // optional
 
-  return promoteApp(game_dir);
+  int pr = promoteApp(game_dir);
+  vsLog("bubble: %s -> 0x%08X", game_dir, pr);
+  return pr;
 }

@@ -1,3 +1,8 @@
+# VitaShelly 2.32
+
+- Log file ux0:VitaShelly/log.txt (rotated at 200 KB): errors, queue jobs, update check details, self-install steps
+- Find by name: Triangle > "Find by name" jumps to the next entry containing the text (repeat to find the next one)
+
 # VitaShelly 2.31
 
 - Background queue: CSO/CHD conversions and "Extract all" run in a worker thread, several can be queued, you keep browsing. Progress capsule in the header; cancel everything with L+R+SELECT

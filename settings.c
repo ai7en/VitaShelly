@@ -42,7 +42,7 @@ static void showAbout() {
   char version[16];
   snprintf(version, sizeof(version), "%d.%02d", VITASHELL_VERSION_MAJOR, VITASHELL_VERSION_MINOR);
   closeSettingsMenu();
-  infoDialog("VitaShelly v%s\nBuilt %s %s\nTitle ID: %s\nData folder: ux0:VitaShelly/\nBased on VitaShell by TheOfficialFloW", version, __DATE__, __TIME__, VITASHELL_TITLEID);
+  infoDialog("VitaShelly v%s\nBuilt %s %s\nTitle ID: %s\nData folder: ux0:VitaShelly/ (log.txt)\nBased on VitaShell by TheOfficialFloW", version, __DATE__, __TIME__, VITASHELL_TITLEID);
 }
 
 static void checkUpdates() {

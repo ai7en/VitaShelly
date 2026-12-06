@@ -9,6 +9,7 @@
 #include "utils.h"
 #include "glass.h"
 #include "queue.h"
+#include "logger.h"
 
 typedef struct {
   int type;
@@ -73,6 +74,7 @@ static int worker(SceSize args, void *argp) {
       q_head++;
 
       snprintf(cur_label, sizeof(cur_label), "%s", job->label);
+      vsLog("queue: start %s (type %d)", job->label, job->type);
       prog_done = 0;
       prog_total = 1;
 
@@ -85,6 +87,7 @@ static int worker(SceSize args, void *argp) {
       int res = runJob(job);
       powerUnlock();
 
+      vsLog("queue: finished %s -> %d", job->label, res);
       free(job->data);
       free(job);
       cur_index++;

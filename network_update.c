@@ -21,6 +21,7 @@
 #include "main.h"
 #include "io_process.h"
 #include "network_update.h"
+#include "logger.h"
 #include "network_download.h"
 #include "package_installer.h"
 #include "archive.h"
@@ -60,6 +61,7 @@ int network_update_thread(SceSize args, void *argp) {
   download_last_curl_error = 0;
   // Prepare the update check URL
   int info_res = getDownloadFileInfo(BASE_ADDRESS VERSION_URL, &size, NULL, &code);
+  vsLog("update check: info_res=%d size=%lld http=%ld curl=%d", info_res, (long long)size, code, download_last_curl_error);
   if (!(info_res >= 0 && size == sizeof(uint32_t))) {
     snprintf(diag, sizeof(diag), "Update check failed: %s (curl %d, HTTP %ld, size %lld)",
              download_last_curl_error ? curl_easy_strerror((CURLcode)download_last_curl_error) : "unexpected reply",
@@ -82,6 +84,7 @@ int network_update_thread(SceSize args, void *argp) {
     // Read version
     uint32_t version = 0;
     ReadFile(VITASHELL_VERSION_FILE, &version, sizeof(uint32_t));
+    vsLog("update check: remote 0x%08X, local 0x%08X", version, (unsigned)VITASHELL_VERSION);
     sceIoRemove(VITASHELL_VERSION_FILE);
 
     // Only show update question if no dialog is running
@@ -161,6 +164,7 @@ int installUpdater() {
 // the running app cannot be replaced directly (error 0x80101114), so the separate updater app does it.
 int installSelfViaUpdater() {
   const char *stash = "ux0:data/pkg_self";
+  vsLog("self-install via updater: begin");
 
   removePath(stash, NULL);
   int res = sceIoRename(PACKAGE_DIR, stash);
@@ -180,6 +184,7 @@ int installSelfViaUpdater() {
   if (res < 0)
     return res;
 
+  vsLog("self-install via updater: launching updater");
   // The updater promotes PACKAGE_DIR and starts VitaShelly again
   launchAppByUriExit("VSHLYUPDT");
   return 0;

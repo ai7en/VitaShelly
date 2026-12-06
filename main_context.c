@@ -34,6 +34,7 @@
 #include "bubble.h"
 #include "extract_all.h"
 #include "queue.h"
+#include "find.h"
 
 // External variables from main.c
 extern char last_installed_titleid[12];
@@ -87,6 +88,7 @@ enum MenuMainEntrys {
   MENU_MAIN_ENTRY_MORE,
   MENU_MAIN_ENTRY_ADHOC,
   MENU_MAIN_ENTRY_BOOKMARKS,
+  MENU_MAIN_ENTRY_FIND,
 };
 
 MenuEntry menu_main_entries[] = {
@@ -104,6 +106,7 @@ MenuEntry menu_main_entries[] = {
   { MORE,           14, CTX_FLAG_MORE, CTX_INVISIBLE },
   { ADHOC_TRANSFER, 16, CTX_FLAG_MORE, CTX_INVISIBLE },
   { BOOKMARKS,      17, CTX_FLAG_MORE, CTX_INVISIBLE },
+  { FIND_BY_NAME,    2, 0, CTX_INVISIBLE },
 };
 
 #define N_MENU_MAIN_ENTRIES (sizeof(menu_main_entries) / sizeof(MenuEntry))
@@ -891,6 +894,11 @@ static int contextMenuHomeEnterCallback(int sel, void *context) {
 
 static int contextMenuMainEnterCallback(int sel, void *context) {
   switch (sel) {
+
+    case MENU_MAIN_ENTRY_FIND:
+      initImeDialog(language_container[FIND_BY_NAME], findLastQuery(), 64, SCE_IME_TYPE_DEFAULT, 0, 0);
+      setDialogStep(DIALOG_STEP_FIND);
+      break;
 
     case MENU_MAIN_ENTRY_OPEN_DECRYPTED:
     {

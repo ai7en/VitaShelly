@@ -23,6 +23,8 @@
 #include "io_process.h"
 #include "refresh.h"
 #include "queue.h"
+#include "find.h"
+#include "logger.h"
 #include "makezip.h"
 #include "package_installer.h"
 #include "network_update.h"
@@ -1221,6 +1223,28 @@ int dialogSteps() {
       break;
     }
     
+    case DIALOG_STEP_FIND:
+    {
+      if (ime_result == IME_DIALOG_RESULT_FINISHED) {
+        const char *q = (const char *)getImeDialogInputTextUTF8();
+        if (q && q[0]) {
+          int found = findByName(q);
+          if (found) {
+            setDialogStep(DIALOG_STEP_NONE);
+          } else {
+            initMessageDialog(SCE_MSG_DIALOG_BUTTON_TYPE_OK, language_container[FIND_NOT_FOUND]);
+            setDialogStep(DIALOG_STEP_ERROR);
+          }
+        } else {
+          setDialogStep(DIALOG_STEP_NONE);
+        }
+      } else if (ime_result == IME_DIALOG_RESULT_CANCELED) {
+        setDialogStep(DIALOG_STEP_NONE);
+      }
+
+      break;
+    }
+
     case DIALOG_STEP_ENTER_PASSWORD:
     {
       if (ime_result == IME_DIALOG_RESULT_FINISHED) {
@@ -1559,6 +1583,7 @@ int main(int argc, const char *argv[]) {
   loadSettingsConfig();
   loadTheme();
   loadLanguage(language);
+  vsLog("VitaShelly %d.%02d started", VITASHELL_VERSION_MAJOR, VITASHELL_VERSION_MINOR);
 
   // Splash screen (hold L to skip)
   if (!current_pad[PAD_LTRIGGER])
