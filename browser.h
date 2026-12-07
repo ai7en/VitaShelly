@@ -51,6 +51,9 @@ void setFocusOnFilename(const char *name);
 
 int refreshFileList();
 
+// 1 when the second pane is shown (dual pane option on and at least two tabs)
+int dualVisible();
+
 int jump_to_directory_track_current_path(char *path);
 
 int browserMain();

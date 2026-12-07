@@ -89,6 +89,15 @@ static SceUInt64 touch_hold_start_time = 0;
 static int touch_held_for_context_menu = 0;
 static int touch_navigation_enabled = 1;
 
+static void tabSwitch(int dir);
+static void tabNew(void);
+static void tabClose(void);
+static void tabSwapPane(void);
+static void tabEnsure(void);
+static void tabReloadPeer(void);
+static void drawTabBar(void);
+static void drawDualPanes(void);
+
 static void fileBrowserHandleSymlink(FileListEntry* file_entry);
 static void fileBrowserHandleFolder(FileListEntry* file_entry);
 static void fileBrowserHandleFile(FileListEntry* file_entry);
@@ -484,6 +493,28 @@ int shortCuts() {
     }
   }
 
+  // Tabs: Left + L/R switch, + Cross new tab, + Start close tab, + Select switch pane (dual pane)
+  if (pressed_pad[PAD_RTRIGGER]) {
+    tabSwitch(1);
+    return 0;
+  }
+  if (pressed_pad[PAD_LTRIGGER]) {
+    tabSwitch(-1);
+    return 0;
+  }
+  if (pressed_pad[PAD_CROSS]) {
+    tabNew();
+    return 0;
+  }
+  if (pressed_pad[PAD_START]) {
+    tabClose();
+    return 0;
+  }
+  if (pressed_pad[PAD_SELECT]) {
+    tabSwapPane();
+    return 0;
+  }
+
   // QR
   if (current_pad[PAD_CIRCLE]) {
     if (!enabledQR()) {
@@ -558,7 +589,7 @@ static int isDoubleTapOnRightSide(float x, float y) {
 }
 
 static void handleTouchScrolling() {
-  if (!vitashell_config.enable_touch || !touch_pressed)
+  if (!vitashell_config.enable_touch || !touch_pressed || dualVisible())
     return;
 
   SceUInt64 current_time = sceKernelGetSystemTimeWide();
@@ -707,7 +738,7 @@ static int fileBrowserMenuCtrl() {
   handleTouchScrolling();
 
   // Touch navigation and interaction
-  if (vitashell_config.enable_touch && touch_pressed && !touch_was_pressed) {
+  if (vitashell_config.enable_touch && !dualVisible() && touch_pressed && !touch_was_pressed) {
     // Check if context menu is open - if so, handle touch on it
     if (getContextMenuMode() != CONTEXT_MENU_CLOSED) {
       // Touch on context menu area - close it
@@ -1113,6 +1144,331 @@ static void fileBrowserHandleSymlink(FileListEntry *file_entry) {
     errorDialog(res);
 }
 
+
+/* ---------------- Tabs and dual pane ----------------
+   The live state (file_list, mark_list, base_pos, ...) always belongs to the active tab.
+   Other tabs are stashed here and swapped in on demand; the lists are refreshed on activation. */
+
+#define MAX_TABS 6
+
+typedef struct {
+  FileList list, marks;
+  int base_pos, rel_pos, dir_level;
+  int base_list[MAX_DIR_LEVELS], rel_list[MAX_DIR_LEVELS];
+} Tab;
+
+static Tab tabs[MAX_TABS];
+static int n_tabs = 1, tab_cur = 0, tab_peer = -1;
+
+static void tabStash(Tab *t) {
+  t->list = file_list;
+  t->marks = mark_list;
+  t->base_pos = base_pos;
+  t->rel_pos = rel_pos;
+  t->dir_level = dir_level;
+  memcpy(t->base_list, base_pos_list, sizeof(base_pos_list));
+  memcpy(t->rel_list, rel_pos_list, sizeof(rel_pos_list));
+  memset(&file_list, 0, sizeof(FileList));
+  memset(&mark_list, 0, sizeof(FileList));
+}
+
+static void tabUnstash(Tab *t) {
+  file_list = t->list;
+  mark_list = t->marks;
+  base_pos = t->base_pos;
+  rel_pos = t->rel_pos;
+  dir_level = t->dir_level;
+  memcpy(base_pos_list, t->base_list, sizeof(base_pos_list));
+  memcpy(rel_pos_list, t->rel_list, sizeof(rel_pos_list));
+  memset(&t->list, 0, sizeof(FileList));
+  memset(&t->marks, 0, sizeof(FileList));
+}
+
+static int tabsEnabledHere() {
+  if (isInArchive()) {
+    infoDialog("Close the archive first");
+    return 0;
+  }
+  return 1;
+}
+
+static void tabReloadPeer() {
+  if (tab_peer < 0 || tab_peer >= n_tabs || tab_peer == tab_cur)
+    return;
+  Tab *t = &tabs[tab_peer];
+  char path[MAX_PATH_LENGTH];
+  snprintf(path, sizeof(path), "%s", t->list.path);
+  fileListEmpty(&t->list);
+  if (fileListGetEntries(&t->list, path, sort_mode) < 0) {
+    fileListEmpty(&t->list);
+    snprintf(t->list.path, sizeof(t->list.path), "%s", path);
+  }
+  if (t->base_pos >= t->list.length)
+    t->base_pos = 0;
+  if (t->rel_pos >= t->list.length || t->rel_pos >= MAX_ENTRIES)
+    t->rel_pos = t->list.length > 0 ? 0 : 0;
+}
+
+int dualVisible() {
+  return vitashell_config.dual_pane && n_tabs >= 2 && tab_peer >= 0 && tab_peer < n_tabs && tab_peer != tab_cur;
+}
+
+// Keeps the second pane valid: called every frame, cheap when nothing changes
+static void tabEnsure() {
+  if (!vitashell_config.dual_pane) {
+    tab_peer = -1;
+    return;
+  }
+  if (n_tabs < 2 && n_tabs < MAX_TABS && !isInArchive()) {
+    // Dual pane on with a single tab: open the second pane at the same place
+    Tab *t = &tabs[n_tabs];
+    memset(t, 0, sizeof(Tab));
+    snprintf(t->list.path, sizeof(t->list.path), "%s", file_list.path);
+    t->dir_level = dir_level;
+    memcpy(t->base_list, base_pos_list, sizeof(base_pos_list));
+    memcpy(t->rel_list, rel_pos_list, sizeof(rel_pos_list));
+    n_tabs++;
+    tab_peer = 1 - tab_cur;
+    tabReloadPeer();
+    return;
+  }
+  if (n_tabs >= 2 && (tab_peer < 0 || tab_peer >= n_tabs || tab_peer == tab_cur)) {
+    tab_peer = (tab_cur + 1) % n_tabs;
+    tabReloadPeer();
+  }
+}
+
+static void tabActivate(int next) {
+  if (next == tab_cur || next < 0 || next >= n_tabs)
+    return;
+  tabStash(&tabs[tab_cur]);
+  tabUnstash(&tabs[next]);
+  tab_cur = next;
+  refreshFileList();
+  refreshMarkList();
+}
+
+static void tabSwitch(int dir) {
+  if (n_tabs < 2 || !tabsEnabledHere())
+    return;
+  int next = tab_cur, k;
+  for (k = 0; k < n_tabs; k++) {
+    next = (next + dir + n_tabs) % n_tabs;
+    if (next != tab_cur && !(dualVisible() && next == tab_peer))
+      break;
+  }
+  if (next == tab_cur || (dualVisible() && next == tab_peer))
+    return; // both tabs are visible: use the pane switch
+  tabActivate(next);
+}
+
+static void tabNew() {
+  if (n_tabs >= MAX_TABS) {
+    infoDialog("Up to %d tabs", MAX_TABS);
+    return;
+  }
+  if (!tabsEnabledHere())
+    return;
+
+  int old = tab_cur;
+  Tab *t = &tabs[n_tabs];
+  memset(t, 0, sizeof(Tab));
+  snprintf(t->list.path, sizeof(t->list.path), "%s", file_list.path);
+  t->base_pos = base_pos;
+  t->rel_pos = rel_pos;
+  t->dir_level = dir_level;
+  memcpy(t->base_list, base_pos_list, sizeof(base_pos_list));
+  memcpy(t->rel_list, rel_pos_list, sizeof(rel_pos_list));
+  int idx = n_tabs++;
+
+  tabActivate(idx);
+  if (vitashell_config.dual_pane && tab_peer < 0)
+    tab_peer = old;
+}
+
+static void tabClose() {
+  if (n_tabs < 2) {
+    infoDialog("This is the only tab");
+    return;
+  }
+  if (!tabsEnabledHere())
+    return;
+
+  int closing = tab_cur;
+  int target = (tab_peer >= 0 && tab_peer < n_tabs && tab_peer != closing) ? tab_peer : (closing > 0 ? closing - 1 : 1);
+
+  fileListEmpty(&file_list);
+  fileListEmpty(&mark_list);
+  tabUnstash(&tabs[target]);
+
+  // Remove the slot of the closed tab
+  int i;
+  for (i = closing; i < n_tabs - 1; i++)
+    tabs[i] = tabs[i + 1];
+  memset(&tabs[n_tabs - 1], 0, sizeof(Tab));
+  n_tabs--;
+  tab_cur = target > closing ? target - 1 : target;
+  tab_peer = -1;
+
+  refreshFileList();
+  refreshMarkList();
+}
+
+// Switch the active pane (dual mode)
+static void tabSwapPane() {
+  if (!dualVisible() || !tabsEnabledHere())
+    return;
+  int other = tab_peer;
+  tab_peer = tab_cur;
+  tabActivate(other);
+  tabReloadPeer();
+}
+
+static void tabTitle(int i, char *out, int size) {
+  const char *p = i == tab_cur ? file_list.path : tabs[i].list.path;
+  char tmp[MAX_PATH_LENGTH];
+  snprintf(tmp, sizeof(tmp), "%s", p);
+  size_t l = strlen(tmp);
+  while (l > 1 && tmp[l - 1] == '/')
+    tmp[--l] = '\0';
+  const char *base = strrchr(tmp, '/');
+  if (base && base[1])
+    base++;
+  else
+    base = tmp;
+  if (strcmp(base, HOME_PATH) == 0)
+    base = "Home";
+  snprintf(out, size, "%s", base);
+}
+
+static void drawTabBar() {
+  if (n_tabs < 2)
+    return;
+
+  float x1 = SCREEN_WIDTH - SHELL_MARGIN_X;
+  float x0 = 470.0f;
+  float gap = 6.0f;
+  float w = (x1 - x0 - gap * (n_tabs - 1)) / n_tabs;
+  if (w > 130.0f)
+    w = 130.0f;
+  float y = SHELL_FOOTER_Y + (SHELL_FOOTER_HEIGHT - 22.0f) / 2.0f;
+  float x = x1 - (w * n_tabs + gap * (n_tabs - 1));
+
+  int i;
+  for (i = 0; i < n_tabs; i++) {
+    char title[48];
+    tabTitle(i, title, sizeof(title));
+    int active = i == tab_cur;
+    int partner = dualVisible() && i == tab_peer;
+
+    if (active)
+      drawFocusCapsule(x, y, w, 22.0f);
+    else
+      drawRoundedRect(x, y, w, 22.0f, 11.0f, (GLASS_TEXT_COLOR & 0x00FFFFFF) | ((partner ? 0x40u : 0x1Cu) << 24));
+
+    vita2d_enable_clipping();
+    vita2d_set_clip_rectangle(x + 8.0f, y, x + w - 8.0f, y + 24.0f);
+    pgf_draw_text(x + 8.0f, y - 1.0f, active ? GLASS_TEXT_COLOR : GLASS_TEXT_DIM_COLOR, title);
+    vita2d_disable_clipping();
+    x += w + gap;
+  }
+}
+
+static void entryStyle(FileListEntry *e, uint32_t *color, vita2d_texture **icon) {
+  *color = FILE_COLOR;
+  *icon = file_icon;
+  if (e->is_symlink) {
+    if (e->symlink && e->symlink->to_file) {
+      *color = FILE_SYMLINK_COLOR;
+      *icon = file_symlink_icon;
+    } else {
+      *color = FOLDER_SYMLINK_COLOR;
+      *icon = folder_symlink_icon;
+    }
+  } else if (e->is_folder) {
+    *color = FOLDER_COLOR;
+    *icon = folder_icon;
+  } else {
+    switch (e->type) {
+      case FILE_TYPE_BMP: case FILE_TYPE_PNG: case FILE_TYPE_JPEG:
+        *color = IMAGE_COLOR; *icon = image_icon; break;
+      case FILE_TYPE_VPK: case FILE_TYPE_ARCHIVE:
+        *color = ARCHIVE_COLOR; *icon = archive_icon; break;
+      case FILE_TYPE_MP3: case FILE_TYPE_OGG:
+        *color = IMAGE_COLOR; *icon = audio_icon; break;
+      case FILE_TYPE_SFO:
+        *color = SFO_COLOR; *icon = sfo_icon; break;
+      case FILE_TYPE_INI: case FILE_TYPE_TXT: case FILE_TYPE_XML:
+        *color = TXT_COLOR; *icon = text_icon; break;
+      default: break;
+    }
+  }
+}
+
+static void drawPaneList(FileList *list, int base, int rel, float x0, float x1, int active) {
+  // Path label above the pane
+  {
+    float ly = START_Y - FONT_Y_SPACE;
+    vita2d_enable_clipping();
+    vita2d_set_clip_rectangle(x0, ly, x1, ly + FONT_Y_SPACE);
+    pgf_draw_text(x0 + 6.0f, ly, active ? ACCENT_COLOR : GLASS_TEXT_DIM_COLOR, list->path);
+    vita2d_disable_clipping();
+  }
+
+  FileListEntry *e = fileListGetNthEntry(list, base);
+  int i;
+  for (i = 0; e && i < MAX_ENTRIES && (base + i) < list->length; i++, e = e->next) {
+    float y = START_Y + i * FONT_Y_SPACE;
+    uint32_t color;
+    vita2d_texture *icon;
+    entryStyle(e, &color, &icon);
+
+    if (active && fileListFindEntry(&mark_list, e->name))
+      drawRoundedRect(x0, y + 2.0f, x1 - x0, FONT_Y_SPACE, 11.0f, MARKED_COLOR);
+
+    if (i == rel) {
+      if (active)
+        drawFocusCapsule(x0, y + 2.0f, x1 - x0, FONT_Y_SPACE);
+      else
+        drawRoundedRect(x0, y + 2.0f, x1 - x0, FONT_Y_SPACE, 11.0f, (glassFocusColor() & 0x00FFFFFF) | (0x26u << 24));
+    }
+
+    if (icon)
+      vita2d_draw_texture_tint_scale(icon, x0 + 6.0f, y + 3.0f, 0.5f, 0.5f, color);
+
+    if (i == rel && active)
+      color = GLASS_TEXT_COLOR;
+
+    float right = x1 - 10.0f;
+    if (!e->is_folder && strcmp(e->name, DIR_UP) != 0) {
+      char size_string[16];
+      getSizeString(size_string, e->size);
+      float sw = pgf_text_width(size_string);
+      pgf_draw_text(right - sw, y, color, size_string);
+      right -= sw + 12.0f;
+    }
+
+    vita2d_enable_clipping();
+    vita2d_set_clip_rectangle(x0 + 32.0f, y, right, y + FONT_Y_SPACE);
+    pgf_draw_text(x0 + 32.0f, y, color, e->name);
+    vita2d_disable_clipping();
+  }
+}
+
+static void drawDualPanes() {
+  const float lx0 = SHELL_MARGIN_X - 6.0f, lx1 = SCREEN_HALF_WIDTH - 6.0f;
+  const float rx0 = SCREEN_HALF_WIDTH + 6.0f, rx1 = SCREEN_WIDTH - SHELL_MARGIN_X + 6.0f;
+  int active_left = tab_cur < tab_peer;
+
+  drawPaneList(&file_list, base_pos, rel_pos, active_left ? lx0 : rx0, active_left ? lx1 : rx1, 1);
+
+  Tab *p = &tabs[tab_peer];
+  drawPaneList(&p->list, p->base_pos, p->rel_pos, active_left ? rx0 : lx0, active_left ? rx1 : lx1, 0);
+
+  vita2d_draw_rectangle(SCREEN_HALF_WIDTH - 1.0f, START_Y - FONT_Y_SPACE + 4.0f, 1.0f,
+                        FILE_LIST_END_Y - START_Y + FONT_Y_SPACE, (GLASS_TEXT_COLOR & 0x00FFFFFF) | (0x30u << 24));
+}
+
 int browserMain() {
   // Position
   memset(base_pos_list, 0, sizeof(base_pos_list));
@@ -1216,16 +1572,24 @@ int browserMain() {
         setFocusOnFilename(focus_name);
     }
 
+    // Tabs / second pane
+    tabEnsure();
+    if (refresh != REFRESH_MODE_NONE)
+      tabReloadPeer();
+
     // Start drawing
     startDrawing();
 
     // Draw
     drawShellPanels(file_list.path);
     drawShellInfo(file_list.path);
+    drawTabBar();
     drawScrollBar(base_pos, file_list.length);
 
-    // Draw
-    FileListEntry *file_entry = fileListGetNthEntry(&file_list, base_pos);
+    // Draw (dual pane draws both lists itself)
+    if (dualVisible())
+      drawDualPanes();
+    FileListEntry *file_entry = dualVisible() ? NULL : fileListGetNthEntry(&file_list, base_pos);
     if (file_entry) {
       int i;
       for (i = 0; i < MAX_ENTRIES && (base_pos + i) < file_list.length; i++) {

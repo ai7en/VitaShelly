@@ -875,7 +875,11 @@ void *previewReadIcon(const char *path, int *size) {
   return NULL;
 }
 
+extern int dualVisible();
+
 void drawCoverPreview(void) {
+  if (dualVisible())
+    return; // the second pane uses that space
   trashTick();
   if (!vitashell_config.show_preview || getDialogStep() != DIALOG_STEP_NONE || isInArchive())
     return;

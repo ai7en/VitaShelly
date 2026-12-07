@@ -1,3 +1,8 @@
+# VitaShelly 2.46
+
+- Tabs (up to 6): hold Left and press Cross for a new tab (opens at the current folder), L / R to switch, Start to close. The tab bar is shown in the footer when there is more than one tab. Each tab keeps its own folder and position (marks are kept too); switching is not possible inside an archive
+- Dual pane (Settings > "Dual pane (second tab beside)", off by default): shows the active tab and a second tab side by side. Left + Select switches the active pane, so you can copy in one pane and paste in the other. The image preview and touch navigation are turned off while two panes are shown; the setting can be switched off at any time
+
 # VitaShelly 2.45
 
 - New style options in Settings: panel opacity now has 5 levels (Clear, Transparent, Normal, Dense, Solid), "Background blur" (Sharp, Soft, Very soft) and "Acrylic grain" (Off, Light, Strong: fine grain and a soft light on glass panels)

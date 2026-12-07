@@ -44,6 +44,7 @@ typedef struct {
   int enable_touch; // New for touch input toggle
   int show_preview;
   int glass_opacity;    // 0 clear, 1 transparent, 2 normal, 3 dense, 4 solid
+  int dual_pane;        // second pane (another tab) shown beside the active one
   int glass_blur;       // 0 sharp, 1 soft, 2 very soft
   int glass_acrylic;    // 0 off, 1 light grain, 2 strong grain
   int flat_background;
