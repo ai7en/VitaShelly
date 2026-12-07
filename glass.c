@@ -299,6 +299,8 @@ static vita2d_texture *glass_bg = NULL;
 static const int glass_radii[] = { 2, 4, 6, 8, 10, 12, 16, 20, 24, 32 };
 #define N_GLASS_RADII (sizeof(glass_radii) / sizeof(glass_radii[0]))
 
+static int glass_blur = 1;
+static int glass_acrylic = 0;
 static vita2d_texture *grain_tex = NULL;
 #define GRAIN_SIZE 128
 
@@ -519,8 +521,6 @@ int glassGetOpacity() {
   return glass_opacity;
 }
 
-static int glass_blur = 1;
-static int glass_acrylic = 0;
 static void generateBackground(const GlassStyle *s);
 
 void glassSetBlur(int level) {
