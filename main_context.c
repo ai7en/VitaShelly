@@ -38,6 +38,7 @@
 #include "webshare.h"
 #include "tai_editor.h"
 #include "history.h"
+#include "help.h"
 #include "find.h"
 
 // External variables from main.c
@@ -174,6 +175,7 @@ enum MenuMoreEntrys {
   MENU_MORE_ENTRY_TAI_EDITOR,
   MENU_MORE_ENTRY_HISTORY,
   MENU_MORE_ENTRY_SHARE_QR,
+  MENU_MORE_ENTRY_HELP,
 };
 
 MenuEntry menu_more_entries[] = {
@@ -197,6 +199,7 @@ MenuEntry menu_more_entries[] = {
   { TAI_EDITOR,      18, 0, CTX_INVISIBLE },
   { HISTORY_VIEW,    19, 0, CTX_INVISIBLE },
   { SHARE_QR,        20, 0, CTX_INVISIBLE },
+  { HELP_HOTKEYS,    21, 0, CTX_INVISIBLE },
 };
 
 #define N_MENU_MORE_ENTRIES (sizeof(menu_more_entries) / sizeof(MenuEntry))
@@ -705,6 +708,7 @@ void setContextMenuMoreVisibilities() {
       menu_more_entries[MENU_MORE_ENTRY_WEB_TRANSFER].visibility = CTX_VISIBLE;
       menu_more_entries[MENU_MORE_ENTRY_TAI_EDITOR].visibility = CTX_VISIBLE;
       menu_more_entries[MENU_MORE_ENTRY_HISTORY].visibility = CTX_VISIBLE;
+      menu_more_entries[MENU_MORE_ENTRY_HELP].visibility = CTX_VISIBLE;
     }
     menu_more_entries[MENU_MORE_ENTRY_SHARE_QR].visibility = is_file ? CTX_VISIBLE : CTX_INVISIBLE;
     menu_more_entries[MENU_MORE_ENTRY_EXTRACT_ALL].visibility = (is_file && getFileType(file_entry->name) == FILE_TYPE_ARCHIVE) ? CTX_VISIBLE : CTX_INVISIBLE;
@@ -1388,6 +1392,10 @@ static int contextMenuMoreEnterCallback(int sel, void *context) {
 
     case MENU_MORE_ENTRY_HISTORY:
       historyStartView();
+      break;
+
+    case MENU_MORE_ENTRY_HELP:
+      helpStart();
       break;
 
     case MENU_MORE_ENTRY_SHARE_QR:

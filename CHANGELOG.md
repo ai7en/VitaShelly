@@ -1,3 +1,7 @@
+# VitaShelly 2.47
+
+- Hotkey reminder: a small panel with the Left-button shortcuts (new tab, switch tab, close tab, switch pane, bookmarks, recent files, QR) pops up when Left is held for about half a second. A full list of controls is in More > Hotkeys
+
 # VitaShelly 2.46
 
 - Tabs (up to 6): hold Left and press Cross for a new tab (opens at the current folder), L / R to switch, Start to close. The tab bar is shown in the footer when there is more than one tab. Each tab keeps its own folder and position (marks are kept too); switching is not possible inside an archive

@@ -25,6 +25,7 @@
 #include "webshare.h"
 #include "tai_editor.h"
 #include "history.h"
+#include "help.h"
 #include "init.h"
 #include "io_process.h"
 #include "refresh.h"
@@ -1532,6 +1533,8 @@ int browserMain() {
     } else if (getPropertyDialogStatus() != PROPERTY_DIALOG_CLOSED) {
       propertyDialogCtrl();
       scroll_count = 0;
+    } else if (helpActive()) {
+      helpCtrl();
     } else if (historyActive()) {
       historyCtrl();
     } else if (taiEditorActive()) {
@@ -1769,6 +1772,9 @@ int browserMain() {
     drawWebshare();
     drawTaiEditor();
     drawHistory();
+    drawHelp();
+    drawHelpHint(getDialogStep() == DIALOG_STEP_NONE && getContextMenuMode() == CONTEXT_MENU_CLOSED &&
+                 getSettingsMenuStatus() == SETTINGS_MENU_CLOSED && !helpActive());
     drawSettingsMenu();
     drawContextMenu();
     drawAdhocDialog();
