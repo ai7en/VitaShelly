@@ -39,6 +39,30 @@ void setContextMenuMode(int mode) {
   ctx_menu_mode = mode;
 }
 
+// The menu can have more rows than the screen: scroll so that the selected row stays visible
+#define CTX_MAX_ROWS 18
+
+static int ctxScrollRows(ContextMenu *ctx) {
+  if (ctx->sel < 0 || ctx->sel >= ctx->n_entries)
+    return 0;
+  int pos = ctx->entries[ctx->sel].pos;
+  return pos > CTX_MAX_ROWS - 1 ? pos - (CTX_MAX_ROWS - 1) : 0;
+}
+
+static int ctxRowHidden(ContextMenu *ctx, int i, int scroll) {
+  int row = ctx->entries[i].pos - scroll;
+  return row < 0 || row > CTX_MAX_ROWS - 1;
+}
+
+static void ctxDrawScrollMark(ContextMenu *ctx, int scroll, float x, float w) {
+  if (scroll <= 0)
+    return;
+  // A thin bar on the panel's inner edge tells that there are more rows above
+  vita2d_draw_rectangle(x + w - 6.0f, START_Y, 3.0f, FONT_Y_SPACE * CTX_MAX_ROWS, (GLASS_TEXT_COLOR & 0x00FFFFFF) | (0x30u << 24));
+  float th = FONT_Y_SPACE * CTX_MAX_ROWS * CTX_MAX_ROWS / (float)(CTX_MAX_ROWS + scroll);
+  vita2d_draw_rectangle(x + w - 6.0f, START_Y + FONT_Y_SPACE * CTX_MAX_ROWS - th, 3.0f, th, ACCENT_COLOR);
+}
+
 void drawContextMenu() {
   if (!cur_ctx)
     return;
@@ -106,9 +130,14 @@ void drawContextMenu() {
     if (ctx->parent)
       ctx = ctx->parent;
 
+    ctxDrawScrollMark(ctx, ctxScrollRows(ctx), panel_x, panel_w);
+
     int i;
+    int scroll_main = ctxScrollRows(ctx);
     for (i = 0; i < ctx->n_entries; i++) {
-      float y = START_Y + (ctx->entries[i].pos * FONT_Y_SPACE);
+      if (ctxRowHidden(ctx, i, scroll_main))
+        continue;
+      float y = START_Y + ((ctx->entries[i].pos - scroll_main) * FONT_Y_SPACE);
 
       uint32_t color = CONTEXT_MENU_TEXT_COLOR;
 
@@ -143,8 +172,12 @@ void drawContextMenu() {
     if (ctx_menu_mode == CONTEXT_MENU_MORE_CLOSING ||
         ctx_menu_mode == CONTEXT_MENU_MORE_OPENED ||
         ctx_menu_mode == CONTEXT_MENU_MORE_OPENING) {
+      int scroll_more = ctxScrollRows(cur_ctx);
+      ctxDrawScrollMark(cur_ctx, scroll_more, more_x, more_w);
       for (i = 0; i < cur_ctx->n_entries; i++) {
-        float y = START_Y + (cur_ctx->entries[i].pos * FONT_Y_SPACE);
+        if (ctxRowHidden(cur_ctx, i, scroll_more))
+          continue;
+        float y = START_Y + ((cur_ctx->entries[i].pos - scroll_more) * FONT_Y_SPACE);
 
         uint32_t color = CONTEXT_MENU_TEXT_COLOR;
 

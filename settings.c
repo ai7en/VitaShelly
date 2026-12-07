@@ -100,9 +100,7 @@ static char *opacity_options[] = { "Clear", "Transparent", "Normal", "Dense", "S
 static char *blur_options[] = { "Sharp", "Soft", "Very soft" };
 static char *acrylic_options[] = { "Off", "Light grain", "Strong grain" };
 
-SettingsMenuOption main_settings[] = {
-  // { VITASHELL_SETTINGS_LANGUAGE,     SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
-  //   language_options, sizeof(language_options) / sizeof(char *), &language },
+SettingsMenuOption interface_settings[] = {
   { VITASHELL_SETTINGS_THEME,           SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     style_options, UI_STYLE_COUNT, &vitashell_config.ui_style },
 
@@ -115,18 +113,23 @@ SettingsMenuOption main_settings[] = {
   { VITASHELL_SETTINGS_ACRYLIC,         SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     acrylic_options, 3, &vitashell_config.glass_acrylic },
   { VITASHELL_SETTINGS_FLAT_BACKGROUND, SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.flat_background },
-  { VITASHELL_SETTINGS_SHOW_PREVIEW,    SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.show_preview },
-  { VITASHELL_SETTINGS_DUAL_PANE,       SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.dual_pane },
-  { VITASHELL_SETTINGS_COMPRESSION_LEVEL, SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
-    compression_options, 3, &vitashell_config.compression_level },
   { VITASHELL_SETTINGS_FONT_SIZE,       SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     font_size_options, 3, &vitashell_config.font_size },
+  { VITASHELL_SETTINGS_FOCUS_COLOR,     SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
+    focus_color_options_texts, 8, &vitashell_config.focus_color }, // 8 colors
+  { VITASHELL_SETTINGS_SHOW_PREVIEW,    SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.show_preview },
+  { VITASHELL_SETTINGS_DUAL_PANE,       SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.dual_pane },
+};
+
+SettingsMenuOption main_settings[] = {
+  // { VITASHELL_SETTINGS_LANGUAGE,     SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
+  //   language_options, sizeof(language_options) / sizeof(char *), &language },
+  { VITASHELL_SETTINGS_COMPRESSION_LEVEL, SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
+    compression_options, 3, &vitashell_config.compression_level },
   { VITASHELL_SETTINGS_USBDEVICE,       SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     usbdevice_options, sizeof(usbdevice_options) / sizeof(char **), &vitashell_config.usbdevice },
   { VITASHELL_SETTINGS_SELECT_BUTTON,   SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     select_button_options, sizeof(select_button_options) / sizeof(char **), &vitashell_config.select_button },
-  { VITASHELL_SETTINGS_FOCUS_COLOR,     SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
-    focus_color_options_texts, 8, &vitashell_config.focus_color }, // 8 colors
   { VITASHELL_SETTINGS_ENABLE_TOUCH,    SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.enable_touch },
   { VITASHELL_SETTINGS_WARNING_MESSAGE, SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.disable_warning },
   { VITASHELL_SETTINGS_LOW_BATTERY_WARNING, SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.disable_low_battery_warning },
@@ -151,13 +154,36 @@ SettingsMenuOption language_settings[] = {
     language_options, 12, &language }, // Only 12 languages actually set
 };
 
-SettingsMenuEntry vitashell_settings_menu_entries[] = {
+static SettingsMenu settings_menu;
+
+// Three pages, switched with L / R
+static SettingsMenuEntry page_interface[] = {
+  { VITASHELL_SETTINGS_INTERFACE, interface_settings, sizeof(interface_settings) / sizeof(SettingsMenuOption) },
+};
+static SettingsMenuEntry page_general[] = {
   { VITASHELL_SETTINGS_MAIN,  main_settings,  sizeof(main_settings) / sizeof(SettingsMenuOption) },
+};
+static SettingsMenuEntry page_system[] = {
   { VITASHELL_SETTINGS_LANGUAGE, language_settings, sizeof(language_settings) / sizeof(SettingsMenuOption) },
   { VITASHELL_SETTINGS_POWER, power_settings, sizeof(power_settings) / sizeof(SettingsMenuOption) },
 };
 
-static SettingsMenu settings_menu;
+#define N_SETTINGS_PAGES 3
+static const char *settings_page_names[N_SETTINGS_PAGES] = { "Interface", "General", "System" };
+static int settings_page = 0;
+
+static void setSettingsPage(int page) {
+  static SettingsMenuEntry *pages[N_SETTINGS_PAGES] = { page_interface, page_general, page_system };
+  static const int counts[N_SETTINGS_PAGES] = { 1, 1, 2 };
+  if (page < 0) page = N_SETTINGS_PAGES - 1;
+  if (page >= N_SETTINGS_PAGES) page = 0;
+  settings_page = page;
+  settings_menu_entries = pages[page];
+  n_settings_entries = counts[page];
+  settings_menu.entry_sel = 0;
+  settings_menu.option_sel = 0;
+}
+
 
 // Scrolling support for settings menu
 #define MAX_VISIBLE_OPTIONS 14  // Maximum options visible on screen
@@ -283,8 +309,7 @@ void initSettingsMenu() {
   memset(&settings_menu, 0, sizeof(SettingsMenu));
   settings_menu.status = SETTINGS_MENU_CLOSED;
 
-  n_settings_entries = sizeof(vitashell_settings_menu_entries) / sizeof(SettingsMenuEntry);
-  settings_menu_entries = vitashell_settings_menu_entries;
+  setSettingsPage(0);
 
   for (i = 0; i < n_settings_entries; i++)
     settings_menu.n_options += settings_menu_entries[i].n_options;
@@ -475,6 +500,26 @@ void drawSettingsMenu() {
 
   float y = SCREEN_HEIGHT - settings_menu.cur_pos + START_Y;
 
+  // Page tabs
+  {
+    const float tab_w = 150.0f, tab_h = 26.0f, gap = 10.0f;
+    float tx = (SCREEN_WIDTH - (tab_w * N_SETTINGS_PAGES + gap * (N_SETTINGS_PAGES - 1))) / 2.0f;
+    float ty = menu_y + 22.0f;
+    int p;
+    for (p = 0; p < N_SETTINGS_PAGES; p++) {
+      if (p == settings_page)
+        drawFocusCapsule(tx, ty, tab_w, tab_h);
+      else
+        drawRoundedRect(tx, ty, tab_w, tab_h, tab_h / 2.0f, (GLASS_TEXT_COLOR & 0x00FFFFFF) | (0x1Cu << 24));
+      float tw = pgf_text_width(settings_page_names[p]);
+      pgf_draw_text(tx + (tab_w - tw) / 2.0f, ty + 1.0f, p == settings_page ? GLASS_TEXT_COLOR : GLASS_TEXT_DIM_COLOR,
+                    settings_page_names[p]);
+      tx += tab_w + gap;
+    }
+    const char *hint = "L / R: page     Left / Right: change     Start: close";
+    pgf_draw_text(ALIGN_CENTER(SCREEN_WIDTH, pgf_text_width(hint)), menu_y + SCREEN_HEIGHT - 48.0f, GLASS_TEXT_DIM_COLOR, hint);
+  }
+
   // Calculate total menu height for scrolling
   float total_menu_height = 0;
   for (int i = 0; i < n_settings_entries; i++) {
@@ -522,7 +567,9 @@ void drawSettingsMenu() {
 
     // Different colors for each section
     uint32_t bar_color;
-    if (settings_menu_entries[i].name == VITASHELL_SETTINGS_MAIN) {
+    if (settings_menu_entries[i].name == VITASHELL_SETTINGS_INTERFACE) {
+      bar_color = ACCENT_COLOR;
+    } else if (settings_menu_entries[i].name == VITASHELL_SETTINGS_MAIN) {
       bar_color = RGBA8(0xFF, 0xA5, 0x00, 0xFF); // Orange for Main Settings
     } else if (settings_menu_entries[i].name == VITASHELL_SETTINGS_LANGUAGE) {
       bar_color = RGBA8(0x4E, 0xC4, 0xE8, 0xFF); // Light blue for Language Settings
@@ -751,13 +798,15 @@ void settingsMenuCtrl() {
     }
   }
 
-  // Optional manual scrolling with L1/R1 buttons (still available)
+  // L / R switch the settings page (Interface, General, System)
   if (pressed_pad[PAD_LTRIGGER]) {
-    // Manual scroll up
-    settings_scroll_pos = MAX(0, settings_scroll_pos - 3);
+    setSettingsPage(settings_page - 1);
+    settings_scroll_pos = 0;
+    return;
   } else if (pressed_pad[PAD_RTRIGGER]) {
-    // Manual scroll down
-    settings_scroll_pos += 3;
+    setSettingsPage(settings_page + 1);
+    settings_scroll_pos = 0;
+    return;
   }
 
   // Close

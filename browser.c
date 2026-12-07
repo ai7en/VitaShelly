@@ -39,6 +39,7 @@
 #include "text.h"
 #include "hex.h"
 #include "settings.h"
+#include "logger.h"
 #include "adhoc_dialog.h"
 #include "property_dialog.h"
 #include "message_dialog.h"
@@ -513,6 +514,13 @@ int shortCuts() {
   }
   if (pressed_pad[PAD_SELECT]) {
     tabSwapPane();
+    return 0;
+  }
+  if (pressed_pad[PAD_UP]) {
+    // Dual pane on / off without opening the settings
+    vitashell_config.dual_pane = !vitashell_config.dual_pane;
+    saveSettingsConfig();
+    vsLog("dual pane %s", vitashell_config.dual_pane ? "on" : "off");
     return 0;
   }
 
@@ -1231,6 +1239,7 @@ static void tabEnsure() {
     n_tabs++;
     tab_peer = 1 - tab_cur;
     tabReloadPeer();
+    vsLog("dual pane: second pane opened at %s (%d entries)", t->list.path, tabs[tab_peer].list.length);
     return;
   }
   if (n_tabs >= 2 && (tab_peer < 0 || tab_peer >= n_tabs || tab_peer == tab_cur)) {

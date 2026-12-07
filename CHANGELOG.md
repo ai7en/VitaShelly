@@ -1,3 +1,9 @@
+# VitaShelly 2.48
+
+- Settings are split into three pages: Interface (theme, accent, opacity, blur, acrylic, flat background, font size, selection color, cover preview, dual pane), General and System (language, power). L / R switch the page, a tab strip and a hint line are shown
+- Context menu and the More submenu scroll when there are more rows than fit on the screen; the last entries are no longer cut off
+- Dual pane can be switched on and off with Left + Up (also in Settings > Interface); the opening of the second pane is written to the log
+
 # VitaShelly 2.47
 
 - Hotkey reminder: a small panel with the Left-button shortcuts (new tab, switch tab, close tab, switch pane, bookmarks, recent files, QR) pops up when Left is held for about half a second. A full list of controls is in More > Hotkeys
