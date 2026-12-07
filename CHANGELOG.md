@@ -1,3 +1,10 @@
+# VitaShelly 2.45
+
+- New style options in Settings: panel opacity now has 5 levels (Clear, Transparent, Normal, Dense, Solid), "Background blur" (Sharp, Soft, Very soft) and "Acrylic grain" (Off, Light, Strong: fine grain and a soft light on glass panels)
+- 6 new themes: Ocean, Amethyst, Crimson, Mocha (dark), Mint and Lavender (light)
+- 6 new accent colors: Amber, Lime, Cyan, Magenta, Coral, Teal
+- The opacity setting is stored under a new key (GLASS_LEVEL), so it is reset to Normal once
+
 # VitaShelly 2.44
 
 - Plugin editor: SELECT opens backups. Triangle makes a backup of config.txt and every plugin file listed in it (ux0:VitaShelly/backups/tai-<date>), Cross restores one (press twice, files go back to their original paths), Square deletes one (press twice)

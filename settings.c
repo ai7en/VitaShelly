@@ -87,13 +87,17 @@ static ConfigEntry settings_entries[] = {
   { "ENABLE_TOUCH",       CONFIG_TYPE_BOOLEAN, (int *)&vitashell_config.enable_touch },
   { "UI_STYLE",           CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.ui_style },
   { "ACCENT_PALETTE",     CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.accent_palette },
-  { "GLASS_OPACITY",      CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.glass_opacity },
+  { "GLASS_LEVEL",        CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.glass_opacity },
+  { "GLASS_BLUR",         CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.glass_blur },
+  { "GLASS_ACRYLIC",      CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.glass_acrylic },
   { "FLAT_BACKGROUND",    CONFIG_TYPE_BOOLEAN, (int *)&vitashell_config.flat_background },
   { "SHOW_PREVIEW",       CONFIG_TYPE_BOOLEAN, (int *)&vitashell_config.show_preview },
   { "COMPRESSION_LEVEL",  CONFIG_TYPE_DECIMAL, (int *)&vitashell_config.compression_level },
 };
 
-static char *opacity_options[] = { "Transparent", "Normal", "Dense" };
+static char *opacity_options[] = { "Clear", "Transparent", "Normal", "Dense", "Solid" };
+static char *blur_options[] = { "Sharp", "Soft", "Very soft" };
+static char *acrylic_options[] = { "Off", "Light grain", "Strong grain" };
 
 SettingsMenuOption main_settings[] = {
   // { VITASHELL_SETTINGS_LANGUAGE,     SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
@@ -102,9 +106,13 @@ SettingsMenuOption main_settings[] = {
     style_options, UI_STYLE_COUNT, &vitashell_config.ui_style },
 
   { VITASHELL_SETTINGS_ACCENT_PALETTE,  SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
-    palette_options, 7, &vitashell_config.accent_palette },
+    palette_options, 13, &vitashell_config.accent_palette },
   { VITASHELL_SETTINGS_GLASS_OPACITY,   SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
-    opacity_options, 3, &vitashell_config.glass_opacity },
+    opacity_options, 5, &vitashell_config.glass_opacity },
+  { VITASHELL_SETTINGS_GLASS_BLUR,      SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
+    blur_options, 3, &vitashell_config.glass_blur },
+  { VITASHELL_SETTINGS_ACRYLIC,         SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
+    acrylic_options, 3, &vitashell_config.glass_acrylic },
   { VITASHELL_SETTINGS_FLAT_BACKGROUND, SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.flat_background },
   { VITASHELL_SETTINGS_SHOW_PREVIEW,    SETTINGS_OPTION_TYPE_BOOLEAN, NULL, NULL, 0, NULL, 0, &vitashell_config.show_preview },
   { VITASHELL_SETTINGS_COMPRESSION_LEVEL, SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
@@ -161,7 +169,8 @@ void loadSettingsConfig() {
   vitashell_config.disable_autoupdate = 1;
   vitashell_config.compression_level = 1;
   vitashell_config.show_preview = 1;
-  vitashell_config.glass_opacity = 1;
+  vitashell_config.glass_opacity = 2;
+  vitashell_config.glass_blur = 1;
   // Set default font size to Normal (1)
   vitashell_config.font_size = 1;
   // Enable touch by default (enable_touch = 1)
@@ -172,8 +181,14 @@ void loadSettingsConfig() {
   if (vitashell_config.accent_palette < 0 || vitashell_config.accent_palette >= glassPaletteCount())
     vitashell_config.accent_palette = 0;
 
-  if (vitashell_config.glass_opacity < 0 || vitashell_config.glass_opacity > 2)
-    vitashell_config.glass_opacity = 1;
+  if (vitashell_config.glass_opacity < 0 || vitashell_config.glass_opacity > 4)
+    vitashell_config.glass_opacity = 2;
+  if (vitashell_config.glass_blur < 0 || vitashell_config.glass_blur > 2)
+    vitashell_config.glass_blur = 1;
+  if (vitashell_config.glass_acrylic < 0 || vitashell_config.glass_acrylic > 2)
+    vitashell_config.glass_acrylic = 0;
+  if (vitashell_config.ui_style < 0 || vitashell_config.ui_style >= UI_STYLE_COUNT)
+    vitashell_config.ui_style = 0;
 
   if (vitashell_config.compression_level < 0 || vitashell_config.compression_level > 2)
     vitashell_config.compression_level = 1;
@@ -424,6 +439,10 @@ void drawSettingsMenu() {
     glassSetOpacity(vitashell_config.glass_opacity);
   if (glassGetPalette() != vitashell_config.accent_palette)
     glassSetPalette(vitashell_config.accent_palette);
+  if (glassGetBlur() != vitashell_config.glass_blur)
+    glassSetBlur(vitashell_config.glass_blur);
+  if (glassGetAcrylic() != vitashell_config.glass_acrylic)
+    glassSetAcrylic(vitashell_config.glass_acrylic);
 
   if (settings_menu.status == SETTINGS_MENU_CLOSED)
     return;

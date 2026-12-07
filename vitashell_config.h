@@ -43,7 +43,9 @@ typedef struct {
   int font_size; // New for font size setting
   int enable_touch; // New for touch input toggle
   int show_preview;
-  int glass_opacity;    // 0 = transparent, 1 = normal, 2 = dense
+  int glass_opacity;    // 0 clear, 1 transparent, 2 normal, 3 dense, 4 solid
+  int glass_blur;       // 0 sharp, 1 soft, 2 very soft
+  int glass_acrylic;    // 0 off, 1 light grain, 2 strong grain
   int flat_background;
   int compression_level; // 0 = fast (1), 1 = normal (6), 2 = maximum (9)
   int accent_palette; // 0 = style default, see glass.c

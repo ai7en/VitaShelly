@@ -194,6 +194,102 @@ static const GlassStyle glass_styles[UI_STYLE_COUNT] = {
     { 124, 58, 237 }, { 190, 24, 93 }, { 190, 18, 60 }, { 217, 119, 6 },
     26
   },
+  // Ocean
+  {
+    "Ocean",
+    { { 4, 18, 36 }, { 6, 40, 66 }, { 4, 30, 56 } },
+    { { 0.10f, 0.10f, 0.34f, 14, 165, 233, 0.55f },
+      { 0.95f, 0.60f, 0.32f, 20, 184, 166, 0.50f },
+      { 0.50f, 1.00f, 0.36f, 56, 189, 248, 0.35f } },
+    { 34, 211, 238 },
+    { 236, 250, 255 }, 184,
+    { 6, 28, 48 }, 90,
+    { 200, 240, 255 }, 38,
+    96,
+    { 2, 10, 20 }, 128,
+    { 167, 139, 250 }, { 253, 224, 71 }, { 251, 113, 133 }, { 253, 224, 71 },
+    38
+  },
+  // Amethyst
+  {
+    "Amethyst",
+    { { 18, 10, 36 }, { 40, 18, 70 }, { 24, 12, 52 } },
+    { { 0.20f, 0.00f, 0.34f, 192, 132, 252, 0.55f },
+      { 0.95f, 0.60f, 0.34f, 139, 92, 246, 0.60f },
+      { 0.40f, 1.00f, 0.30f, 232, 121, 249, 0.35f } },
+    { 192, 132, 252 },
+    { 250, 245, 255 }, 184,
+    { 30, 16, 52 }, 92,
+    { 240, 220, 255 }, 38,
+    98,
+    { 10, 4, 20 }, 128,
+    { 125, 211, 252 }, { 253, 224, 71 }, { 251, 113, 133 }, { 253, 224, 71 },
+    38
+  },
+  // Crimson
+  {
+    "Crimson",
+    { { 28, 8, 10 }, { 52, 12, 16 }, { 30, 10, 20 } },
+    { { 0.30f, 0.00f, 0.34f, 239, 68, 68, 0.55f },
+      { 1.00f, 1.00f, 0.32f, 190, 24, 60, 0.60f },
+      { 0.00f, 0.90f, 0.28f, 120, 20, 40, 0.45f } },
+    { 248, 113, 113 },
+    { 255, 243, 243 }, 184,
+    { 44, 14, 16 }, 92,
+    { 255, 215, 215 }, 40,
+    102,
+    { 14, 2, 4 }, 128,
+    { 147, 197, 253 }, { 253, 186, 116 }, { 253, 164, 175 }, { 253, 224, 71 },
+    38
+  },
+  // Mocha
+  {
+    "Mocha",
+    { { 24, 18, 14 }, { 42, 30, 22 }, { 28, 22, 20 } },
+    { { 0.30f, 0.00f, 0.34f, 217, 166, 108, 0.50f },
+      { 1.00f, 0.90f, 0.32f, 160, 110, 70, 0.55f },
+      { 0.00f, 0.80f, 0.28f, 120, 80, 60, 0.40f } },
+    { 232, 185, 125 },
+    { 255, 248, 238 }, 184,
+    { 38, 28, 22 }, 96,
+    { 255, 230, 200 }, 40,
+    100,
+    { 10, 6, 4 }, 128,
+    { 190, 242, 100 }, { 253, 211, 77 }, { 251, 113, 133 }, { 253, 224, 71 },
+    38
+  },
+  // Mint (light)
+  {
+    "Mint",
+    { { 220, 252, 235 }, { 207, 250, 254 }, { 240, 253, 244 } },
+    { { 0.10f, 0.90f, 0.32f, 52, 211, 153, 0.40f },
+      { 0.95f, 0.05f, 0.28f, 125, 211, 252, 0.45f },
+      { 0.50f, 0.50f, 0.40f, 255, 255, 255, 0.28f } },
+    { 5, 150, 105 },
+    { 12, 52, 40 }, 184,
+    { 255, 255, 255 }, 130,
+    { 255, 255, 255 }, 204,
+    34,
+    { 20, 60, 50 }, 52,
+    { 2, 132, 199 }, { 180, 83, 9 }, { 190, 18, 60 }, { 217, 119, 6 },
+    26
+  },
+  // Lavender (light)
+  {
+    "Lavender",
+    { { 237, 233, 254 }, { 250, 232, 255 }, { 224, 242, 254 } },
+    { { 0.10f, 0.90f, 0.32f, 167, 139, 250, 0.40f },
+      { 0.95f, 0.05f, 0.28f, 244, 114, 182, 0.40f },
+      { 0.50f, 0.50f, 0.40f, 255, 255, 255, 0.28f } },
+    { 109, 40, 217 },
+    { 40, 24, 76 }, 184,
+    { 255, 255, 255 }, 130,
+    { 255, 255, 255 }, 204,
+    34,
+    { 60, 40, 110 }, 52,
+    { 219, 39, 119 }, { 180, 83, 9 }, { 190, 18, 60 }, { 217, 119, 6 },
+    26
+  },
 };
 
 static int glass_style = UI_STYLE_AURORA;
@@ -202,6 +298,31 @@ static vita2d_texture *glass_bg = NULL;
 // Pre-rendered rounded rectangle sizes
 static const int glass_radii[] = { 2, 4, 6, 8, 10, 12, 16, 20, 24, 32 };
 #define N_GLASS_RADII (sizeof(glass_radii) / sizeof(glass_radii[0]))
+
+static vita2d_texture *grain_tex = NULL;
+#define GRAIN_SIZE 128
+
+static vita2d_texture *createGrainTexture(void) {
+  vita2d_texture *tex = vita2d_create_empty_texture(GRAIN_SIZE, GRAIN_SIZE);
+  if (!tex)
+    return NULL;
+  uint8_t *data = (uint8_t *)vita2d_texture_get_datap(tex);
+  int stride = vita2d_texture_get_stride(tex);
+  uint32_t seed = 0x1234567u;
+  int x, y;
+  for (y = 0; y < GRAIN_SIZE; y++) {
+    uint32_t *row = (uint32_t *)(data + y * stride);
+    for (x = 0; x < GRAIN_SIZE; x++) {
+      seed = seed * 1664525u + 1013904223u;
+      uint32_t v = seed >> 16;
+      int a = v & 0xFF;
+      // Half of the grains lighten, half darken: the panel keeps its tone
+      row[x] = (v & 0x100) ? RGBA8(255, 255, 255, a) : RGBA8(0, 0, 0, a);
+    }
+  }
+  vita2d_texture_set_filters(tex, SCE_GXM_TEXTURE_FILTER_POINT, SCE_GXM_TEXTURE_FILTER_POINT);
+  return tex;
+}
 
 static vita2d_texture *fill_tex[N_GLASS_RADII];
 static vita2d_texture *ring_tex[N_GLASS_RADII];
@@ -346,6 +467,23 @@ static void drawPanel(float x, float y, float w, float h, float r, uint32_t fill
 
   drawRoundedRect(x, y, w, h, r, fill);
 
+  // Acrylic: fine grain and a soft light on the upper half
+  if (glass_acrylic > 0 && grain_tex && w >= 48.0f && h >= 40.0f) {
+    float inset = r * 0.3f + 1.0f;
+    float x0 = floorf(x + inset), y0 = floorf(y + inset);
+    float x1 = floorf(x + w - inset), y1 = floorf(y + h - inset);
+    int gain = glass_acrylic == 1 ? 40 : 84;
+    uint32_t tint = RGBA8(255, 255, 255, gain);
+    float tx, ty;
+
+    vita2d_draw_rectangle(x0, y0, x1 - x0, (y1 - y0) * 0.5f, RGBA8(255, 255, 255, glass_acrylic == 1 ? 8 : 14));
+    vita2d_set_clip_rectangle((int)x0, (int)y0, (int)x1, (int)y1);
+    for (ty = y0; ty < y1; ty += GRAIN_SIZE)
+      for (tx = x0; tx < x1; tx += GRAIN_SIZE)
+        vita2d_draw_texture_tint(grain_tex, tx, ty, tint);
+    vita2d_disable_clipping();
+  }
+
   // Light edge, gives the panel its glassy look
   drawRoundedBorder(x, y, w, h, r, GLASS_BORDER_COLOR);
 }
@@ -367,18 +505,45 @@ void drawFocusCapsule(float x, float y, float w, float h) {
   drawRoundedBorder(x, y, w, h, r, glassFocusBorder());
 }
 
-static int glass_opacity = 1;
+static int glass_opacity = 2;
 static void applyColors(const GlassStyle *s);
 
 void glassSetOpacity(int level) {
-  if (level < 0 || level > 2)
-    level = 1;
+  if (level < 0 || level > 4)
+    level = 2;
   glass_opacity = level;
   applyColors(&glass_styles[glass_style]);
 }
 
 int glassGetOpacity() {
   return glass_opacity;
+}
+
+static int glass_blur = 1;
+static int glass_acrylic = 0;
+static void generateBackground(const GlassStyle *s);
+
+void glassSetBlur(int level) {
+  if (level < 0 || level > 2)
+    level = 1;
+  if (level == glass_blur)
+    return;
+  glass_blur = level;
+  generateBackground(&glass_styles[glass_style]);
+}
+
+int glassGetBlur() {
+  return glass_blur;
+}
+
+void glassSetAcrylic(int level) {
+  if (level < 0 || level > 2)
+    level = 0;
+  glass_acrylic = level;
+}
+
+int glassGetAcrylic() {
+  return glass_acrylic;
 }
 
 void drawGlassBackground() {
@@ -442,7 +607,8 @@ static void generateBackground(const GlassStyle *s) {
         const GlassBlob *b = &s->blobs[i];
         float dx = (fx - b->x) * aspect;
         float dy = fy - b->y;
-        float sg = b->sigma * 1.3f;
+        static const float blur_mul[3] = { 0.55f, 1.0f, 1.75f };
+        float sg = b->sigma * 1.3f * blur_mul[glass_blur];
         float k = b->alpha * expf(-(dx * dx + dy * dy) / (2.0f * sg * sg));
         col[0] += (b->r - col[0]) * k;
         col[1] += (b->g - col[1]) * k;
@@ -467,11 +633,18 @@ static const uint8_t glass_palettes[][3][3] = {
   { { 251, 113, 133 }, { 253, 164, 175 }, { 147, 197, 253 } }, // Rose
   { { 96, 165, 250 }, { 251, 191, 36 }, { 244, 114, 182 } },  // Azure + gold
   { { 226, 232, 240 }, { 148, 163, 184 }, { 203, 213, 225 } }, // Mono
+  { { 251, 191, 36 }, { 253, 224, 71 }, { 251, 146, 60 } },    // Amber
+  { { 163, 230, 53 }, { 190, 242, 100 }, { 52, 211, 153 } },   // Lime
+  { { 34, 211, 238 }, { 103, 232, 249 }, { 167, 139, 250 } },  // Cyan
+  { { 232, 121, 249 }, { 244, 114, 182 }, { 125, 211, 252 } }, // Magenta
+  { { 251, 146, 120 }, { 253, 186, 116 }, { 147, 197, 253 } }, // Coral
+  { { 45, 212, 191 }, { 94, 234, 212 }, { 251, 191, 36 } },    // Teal
 };
 #define N_GLASS_PALETTES ((int)(sizeof(glass_palettes) / sizeof(glass_palettes[0])))
 
 static const char *glass_palette_names[] = {
-  "Style default", "Ice", "Violet", "Mint", "Rose", "Azure + Gold", "Mono"
+  "Style default", "Ice", "Violet", "Mint", "Rose", "Azure + Gold", "Mono",
+  "Amber", "Lime", "Cyan", "Magenta", "Coral", "Teal"
 };
 
 static int glass_palette = 0;
@@ -518,12 +691,16 @@ static void applyColors(const GlassStyle *s) {
   GLASS_TEXT_COLOR = text;
   GLASS_TEXT_DIM_COLOR = text_dim;
   {
-    // Panel opacity: 0 = transparent, 1 = normal, 2 = dense
+    // Panel opacity: 0 clear, 1 transparent, 2 normal, 3 dense, 4 solid
     int a = s->glass_alpha;
     if (glass_opacity == 0)
-      a = a * 6 / 10;
-    else if (glass_opacity == 2)
+      a = a * 35 / 100;
+    else if (glass_opacity == 1)
+      a = a * 65 / 100;
+    else if (glass_opacity == 3)
       a = a + (255 - a) * 55 / 100;
+    else if (glass_opacity == 4)
+      a = a + (255 - a) * 92 / 100;
     GLASS_FILL_COLOR = makeColor(s->glass, a);
   }
   GLASS_BORDER_COLOR = makeColor(s->border, s->border_alpha);
@@ -644,7 +821,12 @@ void glassInit(int style) {
       ring_tex[i] = createRoundedTexture(glass_radii[i], 1);
   }
 
+  if (!grain_tex)
+    grain_tex = createGrainTexture();
+
   glass_opacity = vitashell_config.glass_opacity;
+  glass_blur = vitashell_config.glass_blur;
+  glass_acrylic = vitashell_config.glass_acrylic;
   glassSetStyle(style);
   glassSetPalette(vitashell_config.accent_palette);
 }
@@ -665,5 +847,9 @@ void glassFinish() {
   if (glass_bg) {
     vita2d_free_texture(glass_bg);
     glass_bg = NULL;
+  }
+  if (grain_tex) {
+    vita2d_free_texture(grain_tex);
+    grain_tex = NULL;
   }
 }

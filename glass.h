@@ -31,6 +31,12 @@ enum UiStyles {
   UI_STYLE_FOREST,   // dark green
   UI_STYLE_SUNSET,   // dark magenta / coral
   UI_STYLE_SAKURA,   // light pink
+  UI_STYLE_OCEAN,    // deep blue / teal
+  UI_STYLE_AMETHYST, // dark purple
+  UI_STYLE_CRIMSON,  // dark red
+  UI_STYLE_MOCHA,    // warm brown
+  UI_STYLE_MINT,     // light green
+  UI_STYLE_LAVENDER, // light violet
   UI_STYLE_COUNT
 };
 
@@ -52,8 +58,12 @@ void glassSetStyle(int style);
 int glassGetStyle();
 void glassSetPalette(int palette);
 int glassGetPalette();
-void glassSetOpacity(int level);
+void glassSetOpacity(int level); // 0..4: clear, transparent, normal, dense, solid
 int glassGetOpacity();
+void glassSetBlur(int level);    // 0..2: sharp, soft, very soft (background)
+int glassGetBlur();
+void glassSetAcrylic(int level); // 0..2: off, light grain, strong grain
+int glassGetAcrylic();
 const char *glassPaletteName(int palette);
 int glassPaletteCount();
 const char *glassStyleName(int style);
