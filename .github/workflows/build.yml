@@ -60,7 +60,7 @@ jobs:
 
       # The app updates itself from the dist branch (see network_update.c)
       - name: Publish update to the dist branch
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && startsWith(github.ref, 'refs/heads/')
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git config user.name "github-actions"
